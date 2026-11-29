@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/drawer_nav.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/features/focus_blocking/domain/focus_block.dart';
 import 'package:planner/features/habits/data/drift_habit_repository.dart';
 import 'package:planner/features/planner/domain/ai_plan.dart';
 import 'package:planner/features/planner/domain/planner_settings.dart';
@@ -111,7 +112,9 @@ void main() {
           repeat: const RepeatRule(
             frequency: RepeatFrequency.weekly,
             interval: 2,
-            weekdays: {1, 2, 3, 4, 5},
+            // Every day, so it always has an occurrence today (the home page
+            // lists only today's tasks).
+            weekdays: {1, 2, 3, 4, 5, 6, 7},
           ),
           reminderOffsets: const [0, 5, 10, 30, 60, 1440],
           subtaskTitles: ['A very long checklist item ' * 4, 'Short'],
@@ -193,6 +196,15 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tab(tester, 'Pomodoro');
+    await scrollThrough(tester);
+    await a.shutDown(tester);
+  });
+
+  testWidgets('focus blocking', (tester) async {
+    final a = await app(tester);
+    a.focusBlock.statusValue = const FocusBlockStatus();
+    await tab(tester, 'Settings');
+    await tapText(tester, 'Focus blocking');
     await scrollThrough(tester);
     await a.shutDown(tester);
   });

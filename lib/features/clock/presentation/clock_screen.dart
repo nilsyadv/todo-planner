@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../focus_blocking/domain/focus_block.dart';
+import '../../focus_blocking/presentation/focus_block_providers.dart';
 import '../../tasks/domain/calendar.dart';
 import '../../tasks/presentation/providers/task_providers.dart';
 import '../../../core/tenancy/tenant_providers.dart';
@@ -62,6 +64,7 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
   bool _controls = true;
   late final FocusAudio _audio;
   late final FocusSongStore _songs;
+  late final FocusBlocker _blocker;
   String? _customSong; // path for the current mode, if the person chose one
 
   DateTime _read() => (widget.clock ?? DateTime.now)();
@@ -72,6 +75,7 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
     // Captured here: reading providers in dispose is not allowed.
     _audio = ref.read(focusAudioProvider);
     _songs = ref.read(focusSongStoreProvider);
+    _blocker = ref.read(focusBlockerProvider);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     unawaited(_keepAwake(true));
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -117,6 +121,13 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
 
   Future<void> _setMode(FocusMode mode) async {
     setState(() => _mode = mode);
+    // Study, gym and meditation are focus time: cover the chosen apps.
+    // (Nothing happens unless it is switched on in Settings > Focus blocking.)
+    if (mode == FocusMode.clock) {
+      unawaited(_blocker.end());
+    } else {
+      unawaited(_blocker.begin(BlockSource.clock));
+    }
     final song = await _songs.load(mode.name);
     if (!mounted) return;
     _customSong = song;
@@ -175,6 +186,7 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     unawaited(_keepAwake(false));
     unawaited(_audio.stop());
+    unawaited(_blocker.end());
     super.dispose();
   }
 

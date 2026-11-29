@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/widgets/undo_popup.dart';
+import '../../focus_blocking/domain/focus_block.dart';
+import '../../focus_blocking/presentation/focus_block_providers.dart';
 import '../../settings/domain/app_settings.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../../tasks/presentation/providers/task_providers.dart';
@@ -27,6 +29,7 @@ class PomodoroScreen extends ConsumerStatefulWidget {
 class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
   late final Pomodoro _timer;
   late final FocusRepository _repo; // read in initState: not in dispose
+  late final FocusBlocker _blocker;
   Timer? _ticker;
   String? _taskId;
   int _blocks = 0;
@@ -43,6 +46,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
       now: DateTime.now,
     );
     _repo = ref.read(focusRepositoryProvider);
+    _blocker = ref.read(focusBlockerProvider);
     _taskId = widget.taskId;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
@@ -51,6 +55,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
   void dispose() {
     _ticker?.cancel();
     _keepAwake(false);
+    unawaited(_blocker.end());
     // Log what was focused so far; nothing here reads a provider.
     unawaited(_save(_timer.takeFocusedSeconds(), minimum: 60));
     super.dispose();
@@ -77,6 +82,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
     final event = _timer.tick();
     if (event is FocusFinished) {
       _blocks++;
+      unawaited(_blocker.end()); // the break is free time
       unawaited(_save(event.seconds));
       HapticFeedback.heavyImpact();
       if (mounted) showNoticePopup(context, 'Focus block done. Take a break.');
@@ -93,10 +99,40 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
   void _toggle() {
     _timer.running ? _timer.pause() : _timer.start();
     _keepAwake(_timer.running);
+    if (_timer.running && _timer.phase == PomodoroPhase.focus) {
+      unawaited(_startBlocking());
+    } else {
+      unawaited(_blocker.end());
+    }
+    setState(() {});
+  }
+
+  /// Covers the chosen apps until this focus block ends (when switched on in
+  /// Settings > Focus blocking).
+  Future<void> _startBlocking() async {
+    final result = await _blocker.begin(
+      BlockSource.pomodoro,
+      until: DateTime.now().add(_timer.remaining),
+    );
+    if (!mounted) return;
+    switch (result) {
+      case BlockStart.needsPermission:
+        showNoticePopup(
+          context,
+          'Focus blocking needs two permissions. Open Settings > Focus '
+          'blocking.',
+          duration: const Duration(seconds: 4),
+        );
+      case BlockStart.failed:
+        showNoticePopup(context, 'Could not start focus blocking.');
+      case BlockStart.started || BlockStart.notNeeded:
+        break;
+    }
     setState(() {});
   }
 
   void _reset() {
+    unawaited(_blocker.end());
     unawaited(_save(_timer.takeFocusedSeconds(), minimum: 60));
     _timer.reset();
     _keepAwake(false);
@@ -234,6 +270,23 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
+                if (_blocker.running)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.block, size: 16, color: scheme.primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Distracting apps are blocked',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Text(
                   _blocks == 0
                       ? 'Lengths are in Settings.'

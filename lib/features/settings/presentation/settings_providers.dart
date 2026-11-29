@@ -61,6 +61,21 @@ class AppSettingsController extends _$AppSettingsController {
   Future<void> setBreakMinutes(int minutes) =>
       _update((s) => s.copyWith(breakMinutes: minutes));
 
+  Future<void> setFocusBlocking(bool on) =>
+      _update((s) => s.copyWith(focusBlocking: on));
+
+  Future<void> setBlockedApps(List<String> packages) =>
+      _update((s) => s.copyWith(blockedApps: packages));
+
+  Future<void> setBlockSilence(bool on) =>
+      _update((s) => s.copyWith(blockSilence: on));
+
+  Future<void> setBlockWithPomodoro(bool on) =>
+      _update((s) => s.copyWith(blockWithPomodoro: on));
+
+  Future<void> setBlockWithClock(bool on) =>
+      _update((s) => s.copyWith(blockWithClock: on));
+
   Future<void> setThemeAppIcon(bool on) =>
       _update((s) => s.copyWith(themeAppIcon: on));
 

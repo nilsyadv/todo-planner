@@ -38,6 +38,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        FocusBlockBridge.register(messenger, applicationContext)
 
         MethodChannel(messenger, "planner/app_icon")
             .setMethodCallHandler { call, result ->

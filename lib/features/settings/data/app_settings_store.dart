@@ -27,6 +27,11 @@ class PrefsAppSettingsStore implements AppSettingsStore {
   static const _nag = 'settings.nagMinutes';
   static const _focus = 'settings.focusMinutes';
   static const _break = 'settings.breakMinutes';
+  static const _blocking = 'settings.focusBlocking';
+  static const _blockedApps = 'settings.blockedApps';
+  static const _blockSilence = 'settings.blockSilence';
+  static const _blockPomodoro = 'settings.blockWithPomodoro';
+  static const _blockClock = 'settings.blockWithClock';
 
   @override
   Future<AppSettings> load() async {
@@ -55,6 +60,11 @@ class PrefsAppSettingsStore implements AppSettingsStore {
         nagMinutes: prefs.getInt(prefix + _nag) ?? 0,
         focusMinutes: prefs.getInt(prefix + _focus) ?? 25,
         breakMinutes: prefs.getInt(prefix + _break) ?? 5,
+        focusBlocking: prefs.getBool(prefix + _blocking) ?? false,
+        blockedApps: prefs.getStringList(prefix + _blockedApps) ?? const [],
+        blockSilence: prefs.getBool(prefix + _blockSilence) ?? true,
+        blockWithPomodoro: prefs.getBool(prefix + _blockPomodoro) ?? true,
+        blockWithClock: prefs.getBool(prefix + _blockClock) ?? true,
       );
     } catch (e) {
       // Settings are a convenience: never block the app on them.
@@ -87,6 +97,11 @@ class PrefsAppSettingsStore implements AppSettingsStore {
       await prefs.setInt(prefix + _nag, s.nagMinutes);
       await prefs.setInt(prefix + _focus, s.focusMinutes);
       await prefs.setInt(prefix + _break, s.breakMinutes);
+      await prefs.setBool(prefix + _blocking, s.focusBlocking);
+      await prefs.setStringList(prefix + _blockedApps, s.blockedApps);
+      await prefs.setBool(prefix + _blockSilence, s.blockSilence);
+      await prefs.setBool(prefix + _blockPomodoro, s.blockWithPomodoro);
+      await prefs.setBool(prefix + _blockClock, s.blockWithClock);
     } catch (e) {
       debugPrint('Could not save settings: $e');
     }

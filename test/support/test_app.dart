@@ -9,6 +9,7 @@ import 'package:planner/core/db/app_database.dart';
 import 'package:planner/core/notifications/notification_providers.dart';
 import 'package:planner/core/providers/database_provider.dart';
 import 'package:planner/features/attachments/presentation/attachment_providers.dart';
+import 'package:planner/features/focus_blocking/presentation/focus_block_providers.dart';
 import 'package:planner/features/auth/data/email_auth.dart';
 import 'package:planner/features/auth/data/saved_login.dart';
 import 'package:planner/features/auth/presentation/auth_providers.dart';
@@ -23,6 +24,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'fake_attachments.dart';
 import 'fake_auth.dart';
+import 'fake_focus_block.dart';
 import 'fake_focus_audio.dart';
 import 'fake_media.dart';
 import 'fake_backup_gateways.dart';
@@ -46,6 +48,7 @@ class TestApp {
   final mailer = FakeMailer();
   final deviceLock = FakeDeviceLock();
   final attachmentFiles = FakeAttachmentFiles();
+  final focusBlock = FakeFocusBlockGateway();
   final savedLogin = MemorySavedLoginStore();
   final MemoryAppSettingsStore settingsStore;
 
@@ -88,6 +91,7 @@ class TestApp {
     passwordResetMailerProvider.overrideWithValue(mailer),
     deviceLockProvider.overrideWithValue(deviceLock),
     attachmentFilesProvider.overrideWithValue(attachmentFiles),
+    focusBlockGatewayProvider.overrideWithValue(focusBlock),
     savedLoginStoreProvider.overrideWithValue(savedLogin),
     // Few rounds: fast tests; the real count is covered by its own tests.
     emailAuthServiceProvider.overrideWithValue(

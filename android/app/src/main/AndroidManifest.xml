@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Google Drive backup. Flutter adds INTERNET to debug builds only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
@@ -29,6 +30,29 @@
     <!-- Exact alarms. Denied by default on Android 14+; the app asks the user
          via the system settings screen and falls back to inexact timing. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+
+    <!-- Focus blocking (opt-in, Settings > Focus blocking). Usage access shows
+         which app is in front; "Display over other apps" draws the Stay
+         focused screen over a blocked app. Both are switched on by the user
+         in system settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+
+    <!-- Needed to list the apps that can be blocked (launcher apps only; no
+         QUERY_ALL_PACKAGES) and to find the home screen app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
+    </queries>
 
     <application
         android:label="TODO Planner"
@@ -78,6 +102,25 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget_info" />
         </receiver>
+        <!-- Focus blocking: watches the front app during a focus session. -->
+        <service
+            android:name=".FocusBlockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Focus mode: shows a Stay focused screen over apps the user chose to block" />
+        </service>
+        <!-- Optional: removes notifications of blocked apps during focus. -->
+        <service
+            android:name=".FocusNotificationListener"
+            android:exported="true"
+            android:label="TODO Planner focus mode"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- "Quick add" widget: one tap opens the new-task page. -->
         <receiver
             android:name=".QuickAddWidgetProvider"
