@@ -29,9 +29,7 @@ class TaskAttachmentsCard extends ConsumerWidget {
       return;
     }
     try {
-      final picked = await ref
-          .read(attachmentFilesProvider)
-          .pick(image: image);
+      final picked = await ref.read(attachmentFilesProvider).pick(image: image);
       if (picked == null) return;
       await ref.read(attachmentRepositoryProvider).add(taskId, picked);
     } on AttachmentException catch (e) {
@@ -91,7 +89,11 @@ class TaskAttachmentsCard extends ConsumerWidget {
                         ),
                       )
                     : const Icon(Icons.insert_drive_file_outlined, size: 40),
-                title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(
+                  a.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text(formatBytes(a.sizeBytes)),
                 onTap: a.isImage
                     ? () => showDialog<void>(

@@ -194,9 +194,7 @@ class _Body extends StatelessWidget {
                 sub: day == null ? null : '${review.doneByDay[day]} done',
               ),
             ),
-            _Cell(
-              child: card('Most done in', review.topCategory ?? '–'),
-            ),
+            _Cell(child: card('Most done in', review.topCategory ?? '–')),
             if (review.habitsScheduled > 0)
               _Cell(
                 child: card(
@@ -226,8 +224,10 @@ class _Body extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text('${review.doneByDay[i]}',
-                            style: theme.textTheme.labelSmall),
+                        Text(
+                          '${review.doneByDay[i]}',
+                          style: theme.textTheme.labelSmall,
+                        ),
                         const SizedBox(height: 2),
                         Container(
                           height: 6 + 70 * review.doneByDay[i] / maxDone,

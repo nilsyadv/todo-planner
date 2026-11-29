@@ -16,7 +16,7 @@ class FadeSlideIn extends StatefulWidget {
 class _FadeSlideInState extends State<FadeSlideIn>
     with SingleTickerProviderStateMixin {
   static const _step = 45; // ms between neighbours
-  static const _run = 380; // ms for one item
+  static const _run = 520; // ms for one item
 
   late final int _delay = widget.index.clamp(0, 7) * _step;
   late final AnimationController _c = AnimationController(
@@ -25,7 +25,12 @@ class _FadeSlideInState extends State<FadeSlideIn>
   )..forward();
   late final Animation<double> _t = CurvedAnimation(
     parent: _c,
-    curve: Interval(_delay / (_delay + _run), 1, curve: Curves.easeOutCubic),
+    // A soft, decelerating curve with a tiny settle, like iOS lists.
+    curve: Interval(
+      _delay / (_delay + _run),
+      1,
+      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+    ),
   );
 
   @override
@@ -40,10 +45,10 @@ class _FadeSlideInState extends State<FadeSlideIn>
       animation: _t,
       child: widget.child,
       builder: (context, child) => Opacity(
-        opacity: _t.value,
+        opacity: _t.value.clamp(0.0, 1.0),
         child: Transform.translate(
-          offset: Offset(0, (1 - _t.value) * 18),
-          child: child,
+          offset: Offset(0, (1 - _t.value) * 22),
+          child: Transform.scale(scale: 0.97 + 0.03 * _t.value, child: child),
         ),
       ),
     );

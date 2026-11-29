@@ -10,17 +10,18 @@ String buildWeekPlanPrompt(
   DateTime today, {
   int maxLength = 1900,
 }) {
-  final open = [
-    for (final t in tasks)
-      if (!t.isDone) t,
-  ]..sort((a, b) {
-      final x = a.dueAt;
-      final y = b.dueAt;
-      if (x == null && y == null) return 0;
-      if (x == null) return 1;
-      if (y == null) return -1;
-      return x.compareTo(y);
-    });
+  final open =
+      [
+        for (final t in tasks)
+          if (!t.isDone) t,
+      ]..sort((a, b) {
+        final x = a.dueAt;
+        final y = b.dueAt;
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return x.compareTo(y);
+      });
 
   final day = DateFormat('EEE d MMM');
   final head =

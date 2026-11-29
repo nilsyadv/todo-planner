@@ -236,7 +236,6 @@ class AlarmReminderScheduler implements ReminderScheduler {
   }
 }
 
-
 /// A repeat of a planned reminder, later by [index] x [every] minutes.
 class _Nag extends PlannedNotification {
   _Nag(PlannedNotification n, this.nagIndex, int id, int every)

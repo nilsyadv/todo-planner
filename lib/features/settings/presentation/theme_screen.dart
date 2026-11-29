@@ -364,36 +364,38 @@ class _IconPicker extends ConsumerWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
+            // Only themes with a launcher icon of their own.
             for (final t in appThemeOptions)
-              Semantics(
-                button: true,
-                label: '${t.name} app icon',
-                selected: settings.launcherIconId == t.id,
-                child: GestureDetector(
-                  onTap: () => controller.setAppIcon(t.id),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: settings.launcherIconId == t.id
-                            ? scheme.primary
-                            : Colors.transparent,
-                        width: 2.5,
+              if (t.iconId == null)
+                Semantics(
+                  button: true,
+                  label: '${t.name} app icon',
+                  selected: settings.launcherIconId == t.id,
+                  child: GestureDetector(
+                    onTap: () => controller.setAppIcon(t.id),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: settings.launcherIconId == t.id
+                              ? scheme.primary
+                              : Colors.transparent,
+                          width: 2.5,
+                        ),
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/icon/themes/${t.id}.png',
-                        width: 52,
-                        height: 52,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/icon/themes/${t.id}.png',
+                          width: 52,
+                          height: 52,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
           ],
         ),
       ],

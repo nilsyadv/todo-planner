@@ -24,10 +24,16 @@ void main() {
 
   testWidgets('a notice is a centred dialog with only Done', (tester) async {
     await open(tester);
-    expect(find.byType(AlertDialog), findsOneWidget,
-        reason: 'same look as the confirmation dialog');
-    expect(find.byType(LinearProgressIndicator), findsNothing,
-        reason: 'no timeout bar');
+    expect(
+      find.byType(AlertDialog),
+      findsOneWidget,
+      reason: 'same look as the confirmation dialog',
+    );
+    expect(
+      find.byType(LinearProgressIndicator),
+      findsNothing,
+      reason: 'no timeout bar',
+    );
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Summary copied'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);

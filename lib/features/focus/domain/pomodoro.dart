@@ -106,8 +106,10 @@ class Pomodoro {
     if (d == null || _now().isBefore(d)) return null;
 
     if (phase == PomodoroPhase.focus) {
-      final seconds =
-          (_focused + d.difference(_runStart!)).inSeconds.clamp(0, 1 << 30);
+      final seconds = (_focused + d.difference(_runStart!)).inSeconds.clamp(
+        0,
+        1 << 30,
+      );
       _focused = Duration.zero;
       phase = PomodoroPhase.rest;
       _left = restLength;

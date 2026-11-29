@@ -87,10 +87,9 @@ class DriftHabitRepository implements HabitRepository {
   @override
   Future<void> setDone(String habitId, String day, bool done) async {
     final now = _now();
-    final existing =
-        await (_db.select(_db.habitLogs)
-              ..where((l) => l.habitId.equals(habitId) & l.day.equals(day)))
-            .get();
+    final existing = await (_db.select(
+      _db.habitLogs,
+    )..where((l) => l.habitId.equals(habitId) & l.day.equals(day))).get();
     if (done) {
       if (existing.isEmpty) {
         await _db
@@ -105,24 +104,21 @@ class DriftHabitRepository implements HabitRepository {
               ),
             );
       } else {
-        await (_db.update(_db.habitLogs)
-              ..where((l) => l.habitId.equals(habitId) & l.day.equals(day)))
-            .write(
-              HabitLogsCompanion(
-                deletedAt: const Value(null),
-                updatedAt: Value(now),
-              ),
-            );
+        await (_db.update(
+          _db.habitLogs,
+        )..where((l) => l.habitId.equals(habitId) & l.day.equals(day))).write(
+          HabitLogsCompanion(
+            deletedAt: const Value(null),
+            updatedAt: Value(now),
+          ),
+        );
       }
     } else {
-      await (_db.update(_db.habitLogs)
-            ..where((l) => l.habitId.equals(habitId) & l.day.equals(day)))
-          .write(
-            HabitLogsCompanion(
-              deletedAt: Value(now),
-              updatedAt: Value(now),
-            ),
-          );
+      await (_db.update(
+        _db.habitLogs,
+      )..where((l) => l.habitId.equals(habitId) & l.day.equals(day))).write(
+        HabitLogsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
     }
   }
 

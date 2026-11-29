@@ -15,8 +15,7 @@ class FakeFocusBlockGateway implements FocusBlockGateway {
     InstalledApp(package: 'com.example.alpha', label: 'Alpha Game'),
   ];
 
-  final started =
-      <({List<String> packages, DateTime? until, bool silence})>[];
+  final started = <({List<String> packages, DateTime? until, bool silence})>[];
   final opened = <String>[];
   int stops = 0;
   int bypass = 0;

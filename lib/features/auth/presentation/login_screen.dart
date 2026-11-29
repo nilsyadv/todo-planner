@@ -161,8 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             onForgot: _forgot,
             savedEmail: ref.watch(savedLoginProvider).value,
             onUnlock: _unlock,
-            onForgetSaved: () =>
-                ref.read(savedLoginProvider.notifier).remove(),
+            onForgetSaved: () => ref.read(savedLoginProvider.notifier).remove(),
             onGoogle: () => _social(AuthProvider.google),
             onMicrosoft: microsoftClientId.isEmpty
                 ? null

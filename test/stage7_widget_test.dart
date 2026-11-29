@@ -62,14 +62,14 @@ void main() {
       await app.shutDown(tester);
     });
 
-    testWidgets('eleven themes, no locks; Jarvis is always dark', (
+    testWidgets('twelve themes, no locks; Jarvis is always dark', (
       tester,
     ) async {
       final app = TestApp();
       await app.pump(tester);
       await openMenu(tester, 'Theme');
 
-      expect(appThemeOptions, hasLength(11));
+      expect(appThemeOptions, hasLength(12));
       expect(find.byIcon(Icons.lock), findsNothing);
       await tapText(tester, 'Jarvis');
       expect(app.settingsStore.settings.themeId, 'jarvis');

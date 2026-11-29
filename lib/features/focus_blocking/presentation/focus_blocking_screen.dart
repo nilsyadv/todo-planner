@@ -242,15 +242,15 @@ class _FocusBlockingScreenState extends ConsumerState<FocusBlockingScreen> {
                   permission(
                     icon: Icons.notifications_outlined,
                     title: 'Notification access',
-                    subtitle: 'Optional: silences notifications of blocked apps.',
+                    subtitle:
+                        'Optional: silences notifications of blocked apps.',
                     granted: status.notificationAccess,
                     kind: 'notification',
                   ),
                   permission(
                     icon: Icons.battery_charging_full_outlined,
                     title: 'Keep running in the background',
-                    subtitle:
-                        'Recommended: some phones stop the blocker to save battery.',
+                    subtitle: 'Recommended: some phones stop the blocker to save battery.',
                     granted: status.batteryExempt,
                     kind: 'battery',
                   ),

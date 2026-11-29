@@ -195,21 +195,24 @@ void main() {
       expect(gateway.stored, isEmpty);
     });
 
-    test('repeats stay after the first reminder went off, while open', () async {
-      await nagging.sync([task()]);
-      // The reminder has rung (and was stopped): it is gone, repeats remain.
-      final first = gateway.stored.values.firstWhere(
-        (a) => a.dateTime == due,
-      );
-      gateway.stored.remove(first.id);
-      clock = due.add(const Duration(minutes: 1));
+    test(
+      'repeats stay after the first reminder went off, while open',
+      () async {
+        await nagging.sync([task()]);
+        // The reminder has rung (and was stopped): it is gone, repeats remain.
+        final first = gateway.stored.values.firstWhere(
+          (a) => a.dateTime == due,
+        );
+        gateway.stored.remove(first.id);
+        clock = due.add(const Duration(minutes: 1));
 
-      await nagging.sync([task()]);
-      expect(gateway.stored, hasLength(3), reason: 'not cancelled');
+        await nagging.sync([task()]);
+        expect(gateway.stored, hasLength(3), reason: 'not cancelled');
 
-      await nagging.sync([task(done: true)]);
-      expect(gateway.stored, isEmpty);
-    });
+        await nagging.sync([task(done: true)]);
+        expect(gateway.stored, isEmpty);
+      },
+    );
 
     test('turning repeats off removes the pending ones', () async {
       await nagging.sync([task()]);

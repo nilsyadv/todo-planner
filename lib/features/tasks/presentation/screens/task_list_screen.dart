@@ -7,9 +7,11 @@ import '../../../../core/theme/wallpaper.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/undo_popup.dart';
 import '../../../../core/widgets/fade_slide_in.dart';
+import '../../../../core/widgets/pressable.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../categories/domain/category.dart';
 import '../../../categories/presentation/providers/category_providers.dart';
+import '../../domain/calendar.dart';
 import '../../domain/task.dart';
 import '../../../shell/presentation/home_shell.dart';
 import '../../../../core/layout/responsive.dart';
@@ -45,7 +47,14 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
       floatingActionButton: FloatingActionButton(
         heroTag: null,
         tooltip: 'New task',
-        onPressed: () => context.push('/tasks/new'),
+        onPressed: () {
+          final day = ref.read(homeDayProvider);
+          context.push(
+            day == null
+                ? '/tasks/new'
+                : '/tasks/new?date=${day.toIso8601String()}',
+          );
+        },
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
@@ -111,7 +120,9 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                     onSelected: controller.setCategory,
                   ),
                   _SectionLabel(
-                    'Tasks',
+                    ref.watch(homeDayProvider) == null
+                        ? 'Tasks'
+                        : 'Tasks on ${DateFormat.MMMEd().format(ref.watch(homeDayResolvedProvider))}',
                     trailing: Wrap(
                       spacing: 8,
                       children: [
@@ -151,6 +162,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: _EmptyState(
+                          otherDay: ref.watch(homeDayProvider) != null,
                           filtered:
                               filter.query.isNotEmpty ||
                               filter.categoryId != null ||
@@ -226,56 +238,61 @@ class _CategoryCards extends StatelessWidget {
         button: true,
         selected: selected,
         label: '$name, ${tasks.length} tasks, $done done',
-        child: GestureDetector(
-          onTap: () => onSelected(id),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            width: 150,
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: cardSurface(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected ? color : Colors.transparent,
-                width: 1.6,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
+        child: Pressable(
+          haptic: true,
+          child: GestureDetector(
+            onTap: () => onSelected(id),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              width: 150,
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardSurface(context),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: selected ? color : Colors.transparent,
+                  width: 1.6,
                 ),
-              ],
-            ),
-            child: ExcludeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tasks.length == 1 ? '1 task' : '${tasks.length} tasks',
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: tasks.isEmpty ? 0 : done / tasks.length,
-                      minHeight: 4,
-                      color: color,
-                      backgroundColor: scheme.onSurface.withValues(alpha: 0.15),
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: cardShadow(context),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
                   ),
                 ],
+              ),
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      tasks.length == 1 ? '1 task' : '${tasks.length} tasks',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: tasks.isEmpty ? 0 : done / tasks.length,
+                        minHeight: 4,
+                        color: color,
+                        backgroundColor: scheme.onSurface.withValues(
+                          alpha: 0.15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -405,9 +422,12 @@ class _TaskList extends ConsumerWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.filtered});
+  const _EmptyState({required this.filtered, this.otherDay = false});
 
   final bool filtered;
+
+  /// A day other than today is chosen in the week strip.
+  final bool otherDay;
 
   @override
   Widget build(BuildContext context) {
@@ -425,20 +445,24 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              filtered ? 'No matching tasks' : 'No tasks yet',
+              filtered
+                  ? 'No matching tasks'
+                  : (otherDay ? 'Nothing planned this day' : 'No tasks yet'),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               filtered
                   ? 'Try another search or category.'
-                  : 'Tap + to add your first task.',
+                  : (otherDay
+                        ? 'Tap + to add a task for this day.'
+                        : 'Tap + to add your first task.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (!filtered) ...[
+            if (!filtered && !otherDay) ...[
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => context.push('/library?tab=templates'),
@@ -462,10 +486,19 @@ class _TodayCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final today = ref.watch(todayProvider);
-    final stats = ref.watch(progressProvider).value;
-    final stat = stats?.today;
-    final planned = stat?.planned ?? 0;
-    final done = stat?.done ?? 0;
+    final day = ref.watch(homeDayResolvedProvider);
+    final isToday = day == today;
+    final entries = ref
+        .watch(
+          entriesForRangeProvider(
+            day,
+            DateTime(day.year, day.month, day.day + 1),
+          ),
+        )
+        .value;
+    final stat = DayStat.of(day, entries ?? const []);
+    final planned = stat.done + stat.open;
+    final done = stat.done;
     final ratio = planned == 0 ? 0.0 : done / planned;
 
     return Padding(
@@ -473,8 +506,8 @@ class _TodayCard extends ConsumerWidget {
       child: Material(
         color: cardSurface(context),
         shape: cardShape(context, radius: 22),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.3),
+        elevation: 6,
+        shadowColor: cardShadow(context),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -513,7 +546,7 @@ class _TodayCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          DateFormat.MMMMEEEEd().format(today),
+                          DateFormat.MMMMEEEEd().format(day),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
@@ -522,7 +555,9 @@ class _TodayCard extends ConsumerWidget {
                         ),
                         Text(
                           planned == 0
-                              ? 'Nothing scheduled today'
+                              ? (isToday
+                                    ? 'Nothing scheduled today'
+                                    : 'Nothing scheduled this day')
                               : done == planned
                               ? 'All $planned done. Nice work!'
                               : '$done of $planned done · ${planned - done} to go',
@@ -543,6 +578,9 @@ class _TodayCard extends ConsumerWidget {
                       child: _DayPill(
                         day: DateTime(today.year, today.month, today.day + i),
                         isToday: i == 0,
+                        selected:
+                            DateTime(today.year, today.month, today.day + i) ==
+                            day,
                       ),
                     ),
                 ],
@@ -556,53 +594,67 @@ class _TodayCard extends ConsumerWidget {
 }
 
 class _DayPill extends ConsumerWidget {
-  const _DayPill({required this.day, required this.isToday});
+  const _DayPill({
+    required this.day,
+    required this.isToday,
+    required this.selected,
+  });
 
   final DateTime day;
   final bool isToday;
+
+  /// The day the list below shows.
+  final bool selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
+      selected: selected,
       label: DateFormat.MMMMEEEEd().format(day),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          ref.read(calendarControllerProvider.notifier).selectDay(day);
-          StatefulNavigationShell.of(context).goBranch(1);
-        },
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isToday ? scheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ExcludeSemantics(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    DateFormat.E().format(day).substring(0, 1),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: isToday
-                          ? scheme.onPrimary
-                          : scheme.onSurfaceVariant,
+      child: Pressable(
+        haptic: true,
+        scale: 0.92,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          // Stays on this page: the list below switches to that day.
+          onTap: () => ref.read(homeDayProvider.notifier).select(day),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              // Today keeps a ring when another day is chosen.
+              border: isToday && !selected
+                  ? Border.all(color: scheme.primary, width: 1.5)
+                  : null,
+            ),
+            child: ExcludeSemantics(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormat.E().format(day), // Mon, Tue, ...
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${day.day}',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: isToday ? scheme.onPrimary : null,
+                    const SizedBox(height: 4),
+                    Text(
+                      '${day.day}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: selected ? scheme.onPrimary : null,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

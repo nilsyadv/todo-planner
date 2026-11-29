@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planner/core/theme/wallpaper.dart';
 import 'package:planner/features/settings/data/app_settings_store.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,11 +8,36 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('themes', () {
-    test('eleven themes, unique ids, the default exists', () {
+    test('twelve themes, unique ids, the default exists', () {
       final ids = appThemeOptions.map((t) => t.id).toList();
       expect(ids.toSet(), hasLength(ids.length));
-      expect(ids, hasLength(11));
+      expect(ids, hasLength(12));
       expect(ids, contains(defaultThemeId));
+    });
+
+    test('Sendcircle: flat white, black and lime, with a borrowed icon', () {
+      final t = themeById('sendcircle');
+      expect(t.name, 'Sendcircle');
+      expect(t.motif, WallpaperMotif.plain);
+      expect(t.font, 'Inter');
+      // It has no launcher alias of its own: it uses another theme's icon.
+      expect(t.iconId, isNotNull);
+      expect(const AppSettings(themeId: 'sendcircle').launcherIconId, t.iconId);
+      expect(
+        appThemeOptions.where((o) => o.iconId == null).map((o) => o.id),
+        isNot(contains('sendcircle')),
+        reason: 'only themes with an icon alias are offered as icons',
+      );
+    });
+
+    test('every theme without an own icon points at one that has it', () {
+      final withIcon = {
+        for (final t in appThemeOptions)
+          if (t.iconId == null) t.id,
+      };
+      for (final t in appThemeOptions) {
+        expect(withIcon, contains(t.launcherIcon), reason: t.id);
+      }
     });
 
     test('unknown ids fall back to the default', () {

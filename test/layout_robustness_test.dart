@@ -175,13 +175,20 @@ void main() {
       name: longTitle.substring(0, 58),
       colorValue: 0xFF26A69A,
     );
-    await repo.createHabit(name: 'Read', colorValue: 0xFFEC407A, weekdays: 0x1F);
+    await repo.createHabit(
+      name: 'Read',
+      colorValue: 0xFFEC407A,
+      weekdays: 0x1F,
+    );
     await tab(tester, 'Habits');
     await scrollThrough(tester);
     await tester.tap(find.byTooltip('New habit'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(AlertDialog), const Offset(0, -300),
-        warnIfMissed: false);
+    await tester.drag(
+      find.byType(AlertDialog),
+      const Offset(0, -300),
+      warnIfMissed: false,
+    );
     await tester.pumpAndSettle();
     await a.shutDown(tester);
   });

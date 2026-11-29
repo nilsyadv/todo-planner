@@ -83,8 +83,8 @@ class CalendarEntryTile extends ConsumerWidget {
       child: Material(
         color: cardSurface(context),
         shape: cardShape(context),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
+        elevation: 6,
+        shadowColor: cardShadow(context),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/tasks/${task.id}'),
