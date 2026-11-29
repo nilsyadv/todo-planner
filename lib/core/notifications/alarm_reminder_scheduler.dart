@@ -5,6 +5,7 @@ import 'package:alarm/alarm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../features/tasks/domain/daily_summary.dart';
 import '../../features/tasks/domain/reminder_planner.dart';
 import '../../features/tasks/domain/task.dart' show Task;
 import 'alarm_gateway.dart';
@@ -56,6 +57,10 @@ class AlarmReminderScheduler implements ReminderScheduler {
 
   @override
   Future<String?> launchTaskId() => _permissions.launchTaskId();
+
+  @override
+  Future<void> syncSummaries(List<SummaryNotification> plan) =>
+      _permissions.syncSummaries(plan);
 
   @override
   Future<ReminderPermissions> permissions() => _permissions.permissions();

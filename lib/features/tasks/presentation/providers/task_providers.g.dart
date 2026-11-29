@@ -209,6 +209,64 @@ abstract class _$TaskFilterController extends $Notifier<TaskFilter> {
   }
 }
 
+/// The task open in the right-hand pane on a tablet (null = none).
+
+@ProviderFor(SelectedTask)
+final selectedTaskProvider = SelectedTaskProvider._();
+
+/// The task open in the right-hand pane on a tablet (null = none).
+final class SelectedTaskProvider
+    extends $NotifierProvider<SelectedTask, String?> {
+  /// The task open in the right-hand pane on a tablet (null = none).
+  SelectedTaskProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'selectedTaskProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$selectedTaskHash();
+
+  @$internal
+  @override
+  SelectedTask create() => SelectedTask();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String?>(value),
+    );
+  }
+}
+
+String _$selectedTaskHash() => r'151aa0686bd0b9b65276bb375c5c55739eb02b9a';
+
+/// The task open in the right-hand pane on a tablet (null = none).
+
+abstract class _$SelectedTask extends $Notifier<String?> {
+  String? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<String?, String?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<String?, String?>,
+              String?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The day the home page lists. Null = today; tapping a day in the week strip
 /// picks another one (the page stays where it is).
 

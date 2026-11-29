@@ -14,6 +14,14 @@ Everything stays on the device; nothing is sent anywhere.
 4. The service stops when the block ends, on pause/reset, or when you leave the
    screen.
 
+## Schedules
+Settings > Focus blocking > Schedules: add windows such as weekdays 9:00-17:00.
+They start and stop blocking by themselves, even with the app closed and after
+a reboot (an exact alarm is armed for the next edge). A window whose end is not
+after its start runs past midnight (22:00-06:00 blocks the night). Pausing a
+Pomodoro inside a window does not unblock; "I need it" passes survive until the
+window ends. Needs the two required permissions and at least one chosen app.
+
 ## Permissions
 | Permission | Why | Required |
 |---|---|---|
@@ -41,6 +49,12 @@ The app lists only apps that have a launcher icon (`<queries>`), not
 - Phones that kill background services (Samsung, Xiaomi, ...) need the battery
   exemption.
 - Never blocked: this app, the home screen, the phone/dialer, settings, system UI.
+
+## Manual test checklist (schedules)
+1. Add a schedule covering the current time (all days ticked). Within a second
+   or so the "Focus mode is on" notification appears and a chosen app is covered.
+2. Add one starting in 2 minutes: blocking starts by itself at that minute.
+3. Delete it or switch it off: blocking stops.
 
 ## Manual test checklist
 1. Settings > Focus blocking: pick Netflix (or any app), switch "Block apps while

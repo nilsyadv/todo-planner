@@ -1,3 +1,4 @@
+import '../../features/tasks/domain/daily_summary.dart';
 import '../../features/tasks/domain/task.dart';
 
 class ReminderPermissions {
@@ -46,6 +47,10 @@ abstract interface class ReminderScheduler {
 
   /// Replaces all pending reminders with the ones [tasks] call for.
   Future<void> sync(List<Task> tasks);
+
+  /// Replaces the pending morning / evening summaries with [plan]. They
+  /// never touch reminders, and a reminder sync never touches them.
+  Future<void> syncSummaries(List<SummaryNotification> plan);
 
   Future<ReminderPermissions> permissions();
   Future<bool> requestNotificationPermission();

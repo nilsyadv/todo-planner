@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../features/tasks/domain/daily_summary.dart';
+import '../time/zone_location.dart';
 import '../../features/tasks/domain/reminder_planner.dart';
 import '../../features/tasks/domain/task.dart' show Task;
 import 'reminder_scheduler.dart';
@@ -89,8 +93,11 @@ class LocalNotificationScheduler implements ReminderScheduler {
       localZoneId: _zoneOf(),
     );
 
-    // Only pending ones: a reminder already on screen stays there.
-    await _plugin.cancelAllPendingNotifications();
+    // Only pending reminders (a reminder already on screen stays there), and
+    // not the morning / evening summaries, which have their own sync.
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (!isSummaryId(p.id)) await _plugin.cancel(id: p.id);
+    }
 
     final canExact = await _android?.canScheduleExactNotifications() ?? true;
     for (final n in plan) {
@@ -139,6 +146,50 @@ class LocalNotificationScheduler implements ReminderScheduler {
       audioAttributesUsage: AudioAttributesUsage.alarm,
     ),
     iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+  );
+
+  @override
+  Future<void> syncSummaries(List<SummaryNotification> plan) {
+    _queue = _queue.then((_) => _syncSummariesNow(plan)).catchError((Object e) {
+      debugPrint('Summary sync failed: $e');
+    });
+    return _queue;
+  }
+
+  Future<void> _syncSummariesNow(List<SummaryNotification> plan) async {
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (isSummaryId(p.id)) await _plugin.cancel(id: p.id);
+    }
+    if (plan.isEmpty) return;
+    final canExact = await _android?.canScheduleExactNotifications() ?? true;
+    final location = zoneLocation(_zoneOf());
+    for (final n in plan) {
+      try {
+        await _plugin.zonedSchedule(
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          scheduledDate: tz.TZDateTime.from(n.at, location),
+          notificationDetails: _summaryDetails,
+          androidScheduleMode: canExact
+              ? AndroidScheduleMode.exactAllowWhileIdle
+              : AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      } on PlatformException catch (e) {
+        debugPrint('Could not schedule summary ${n.id}: $e');
+      }
+    }
+  }
+
+  static const _summaryDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'daily_summary',
+      'Daily summary',
+      channelDescription: 'Your plan in the morning, a check-in in the evening',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+    ),
+    iOS: DarwinNotificationDetails(presentAlert: true, presentSound: false),
   );
 
   @override

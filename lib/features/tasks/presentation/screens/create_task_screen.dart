@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../categories/presentation/providers/category_providers.dart';
+import '../../domain/quick_add.dart';
 import '../../domain/task.dart';
 import '../providers/task_providers.dart';
 import '../reminder_permission_helper.dart';
@@ -30,6 +31,30 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
   int _step = 0;
   bool _saving = false;
 
+  /// Understand "tomorrow at 6pm", "every monday", "!high" in the title.
+  /// Switched off with "Use as typed".
+  bool _understand = true;
+
+  QuickAddResult get _parsed => _understand
+      ? parseQuickAdd(_title.text, DateTime.now())
+      : QuickAddResult(title: _title.text.trim());
+
+  /// The draft with what the title says folded in.
+  TaskDraft _withParsed() {
+    final r = _parsed;
+    var d = _draft.copyWith(title: r.title);
+    if (r.dueAt != null) {
+      d = d.copyWith(dueAt: r.dueAt, hasDueTime: r.hasTime);
+      if (r.repeat != null) d = d.copyWith(repeat: r.repeat);
+      // A time means a reminder at that time, like picking a time by hand.
+      if (r.hasTime && d.reminderOffsets.isEmpty) {
+        d = d.copyWith(reminderOffsets: const [0]);
+      }
+    }
+    if (r.priority != null) d = d.copyWith(priority: r.priority);
+    return d;
+  }
+
   @override
   void dispose() {
     _title.dispose();
@@ -46,10 +71,22 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
 
   bool get _hasTitle => _title.text.trim().isNotEmpty;
 
+  /// Moves to the details step with the understood words applied (and taken
+  /// out of the title).
+  void _toDetails() {
+    final d = _withParsed();
+    setState(() {
+      _draft = d;
+      _title.text = d.title;
+      _understand = false; // already applied
+      _step = 1;
+    });
+  }
+
   Future<void> _save() async {
     if (!_hasTitle || _saving) return;
     setState(() => _saving = true);
-    final draft = _draft.copyWith(title: _title.text);
+    final draft = _withParsed();
     await ref.read(taskRepositoryProvider).createTask(draft);
     await ensureReminderPermission(ref, draft);
     if (mounted) context.pop();
@@ -88,10 +125,31 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
               labelText: 'What needs to be done?',
+              hintText: 'Try: Call mum tomorrow at 6pm',
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _save(),
           ),
+          if (_understand && !_parsed.isEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final label in _parsed.found)
+                  Chip(
+                    avatar: const Icon(Icons.auto_awesome, size: 16),
+                    label: Text(label),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                TextButton(
+                  onPressed: () => setState(() => _understand = false),
+                  child: const Text('Use as typed'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -104,7 +162,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: _hasTitle ? () => setState(() => _step = 1) : null,
+                  onPressed: _hasTitle ? _toDetails : null,
                   child: const Text('Add details'),
                 ),
               ),

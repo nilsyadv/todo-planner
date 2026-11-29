@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -20,6 +21,8 @@ import '../providers/calendar_providers.dart';
 import '../providers/task_providers.dart';
 import '../widgets/reminder_permission_banner.dart';
 import '../widgets/missed_tasks_banner.dart';
+import 'task_detail_screen.dart';
+import '../widgets/task_quick_actions.dart';
 import '../widgets/task_tile.dart';
 
 class TaskListScreen extends ConsumerStatefulWidget {
@@ -59,122 +62,171 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                    child: Row(
-                      children: [
-                        const MenuButton(),
-                        Expanded(
-                          child: Text(
-                            name == null ? "What's up?" : "What's up, $name!",
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Search',
-                          icon: Icon(
-                            _searching ? Icons.search_off : Icons.search,
-                          ),
-                          onPressed: () {
-                            setState(() => _searching = !_searching);
-                            if (!_searching) controller.setQuery('');
-                          },
-                        ),
-                        IconButton(
-                          tooltip: 'AI planner',
-                          icon: const Icon(Icons.auto_awesome),
-                          onPressed: () => context.push('/planner'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_searching)
+        child: _TwoPane(
+          detail: const _DetailPane(),
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: TextField(
-                        autofocus: true,
-                        onChanged: controller.setQuery,
-                        decoration: const InputDecoration(
-                          hintText: 'Search tasks',
-                          prefixIcon: Icon(Icons.search),
-                          isDense: true,
-                        ),
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                      child: Row(
+                        children: [
+                          const MenuButton(),
+                          Expanded(
+                            child: Text(
+                              name == null ? "What's up?" : "What's up, $name!",
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Search',
+                            icon: Icon(
+                              _searching ? Icons.search_off : Icons.search,
+                            ),
+                            onPressed: () {
+                              setState(() => _searching = !_searching);
+                              if (!_searching) controller.setQuery('');
+                            },
+                          ),
+                          IconButton(
+                            tooltip: 'AI planner',
+                            icon: const Icon(Icons.auto_awesome),
+                            onPressed: () => context.push('/planner'),
+                          ),
+                        ],
                       ),
                     ),
-                  const ReminderPermissionBanner(),
-                  const MissedTasksBanner(),
-                  const _TodayCard(),
-                  const _SectionLabel('Categories'),
-                  _CategoryCards(
-                    categories: categories,
-                    all: all,
-                    selectedId: filter.categoryId,
-                    onSelected: controller.setCategory,
-                  ),
-                  _SectionLabel(
-                    ref.watch(homeDayProvider) == null
-                        ? 'Tasks'
-                        : 'Tasks on ${DateFormat.MMMEd().format(ref.watch(homeDayResolvedProvider))}',
-                    trailing: Wrap(
-                      spacing: 8,
-                      children: [
-                        FilterChip(
-                          label: const Text('No date'),
-                          selected: filter.includeUndated,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: controller.setIncludeUndated,
+                    if (_searching)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: TextField(
+                          autofocus: true,
+                          onChanged: controller.setQuery,
+                          decoration: const InputDecoration(
+                            hintText: 'Search tasks',
+                            prefixIcon: Icon(Icons.search),
+                            isDense: true,
+                          ),
                         ),
-                        FilterChip(
-                          label: const Text('Completed'),
-                          selected: filter.showCompleted,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: controller.setShowCompleted,
-                        ),
-                      ],
+                      ),
+                    const ReminderPermissionBanner(),
+                    const MissedTasksBanner(),
+                    const _TodayCard(),
+                    const _SectionLabel('Categories'),
+                    _CategoryCards(
+                      categories: categories,
+                      all: all,
+                      selectedId: filter.categoryId,
+                      onSelected: controller.setCategory,
                     ),
+                    _SectionLabel(
+                      ref.watch(homeDayProvider) == null
+                          ? 'Tasks'
+                          : 'Tasks on ${DateFormat.MMMEd().format(ref.watch(homeDayResolvedProvider))}',
+                      trailing: Wrap(
+                        spacing: 8,
+                        children: [
+                          FilterChip(
+                            label: const Text('No date'),
+                            selected: filter.includeUndated,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: controller.setIncludeUndated,
+                          ),
+                          FilterChip(
+                            label: const Text('Completed'),
+                            selected: filter.showCompleted,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: controller.setShowCompleted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ...tasks.when(
+                loading: () => const [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
                   ),
                 ],
-              ),
-            ),
-            ...tasks.when(
-              loading: () => const [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ],
-              error: (e, _) => [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: Text('Something went wrong: $e')),
-                ),
-              ],
-              data: (list) => list.isEmpty
-                  ? [
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _EmptyState(
-                          otherDay: ref.watch(homeDayProvider) != null,
-                          filtered:
-                              filter.query.isNotEmpty ||
-                              filter.categoryId != null ||
-                              !filter.showCompleted,
+                error: (e, _) => [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text('Something went wrong: $e')),
+                  ),
+                ],
+                data: (list) => list.isEmpty
+                    ? [
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _EmptyState(
+                            otherDay: ref.watch(homeDayProvider) != null,
+                            filtered:
+                                filter.query.isNotEmpty ||
+                                filter.categoryId != null ||
+                                !filter.showCompleted,
+                          ),
                         ),
-                      ),
-                    ]
-                  : [_TaskList(tasks: list, categories: byId)],
-            ),
-          ],
+                      ]
+                    : [_TaskList(tasks: list, categories: byId)],
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The task list; on a wide screen (tablet, landscape) with the open task's
+/// details next to it.
+class _TwoPane extends StatelessWidget {
+  const _TwoPane({required this.child, required this.detail});
+
+  final Widget child;
+  final Widget detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!Responsive.isTwoPane(box.maxWidth)) return child;
+        return Row(
+          children: [
+            Expanded(child: child),
+            VerticalDivider(
+              width: 1,
+              color: Theme.of(context).colorScheme.outline
+                  .withValues(alpha: 0.4),
+            ),
+            Expanded(child: detail),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Right-hand pane: the selected task's editor, or a hint.
+class _DetailPane extends ConsumerWidget {
+  const _DetailPane();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = ref.watch(selectedTaskProvider);
+    if (id == null) return const TaskDetailPlaceholder();
+    return TaskDetailScreen(
+      key: ValueKey(id),
+      taskId: id,
+      embedded: true,
+      onClosed: () => ref.read(selectedTaskProvider.notifier).select(null),
     );
   }
 }
@@ -327,6 +379,24 @@ class _TaskList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(taskRepositoryProvider);
+    final wide = Responsive.isTwoPane(MediaQuery.sizeOf(context).width);
+
+    /// Ticks a task. A repeating task completes just today's occurrence and
+    /// moves on to the next one.
+    Future<void> toggleDone(Task task, bool done) async {
+      final occ = task.dueAt;
+      if (task.isRecurring && done && occ != null) {
+        await repo.completeOccurrence(task.id, occ);
+        if (!context.mounted) return;
+        showUndoPopup(
+          context,
+          message: 'Done for ${DateFormat.MMMd().format(occ)}',
+          onUndo: () => repo.clearOccurrence(task.id, occ),
+        );
+      } else {
+        await repo.setDone(task.id, done);
+      }
+    }
 
     Widget cell(BuildContext context, int i) {
       final task = tasks[i];
@@ -335,14 +405,37 @@ class _TaskList extends ConsumerWidget {
         key: ValueKey(task.id),
         child: Dismissible(
           key: ValueKey('dismiss-${task.id}'),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (_) => confirmDelete(
-            context,
-            title: 'Delete this task?',
-            message: task.title,
-          ),
+          // Swipe right = done, swipe left = delete (asks first), like iOS.
+          direction: DismissDirection.horizontal,
+          confirmDismiss: (direction) async {
+            if (direction == DismissDirection.startToEnd) {
+              HapticFeedback.mediumImpact();
+              await toggleDone(task, !task.isDone);
+              return false; // the card stays; its state changes
+            }
+            return confirmDelete(
+              context,
+              title: 'Delete this task?',
+              message: task.title,
+            );
+          },
           background: Container(
-            color: Theme.of(context).colorScheme.errorContainer,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 24),
+            child: Icon(
+              task.isDone ? Icons.undo : Icons.check_circle_outline,
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
+          ),
+          secondaryBackground: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.only(right: 24),
             child: const Icon(Icons.delete_outline),
@@ -361,23 +454,16 @@ class _TaskList extends ConsumerWidget {
             verticalMargin: 0,
             task: task,
             category: categories[task.categoryId],
-            onTap: () => context.push('/tasks/${task.id}'),
-            onToggleDone: (done) async {
-              final occ = task.dueAt;
-              if (task.isRecurring && done && occ != null) {
-                // Completes just this occurrence; the task moves on to the
-                // next one.
-                await repo.completeOccurrence(task.id, occ);
-                if (!context.mounted) return;
-                showUndoPopup(
-                  context,
-                  message: 'Done for ${DateFormat.MMMd().format(occ)}',
-                  onUndo: () => repo.clearOccurrence(task.id, occ),
-                );
+            selected: wide && ref.watch(selectedTaskProvider) == task.id,
+            onTap: () {
+              if (wide) {
+                ref.read(selectedTaskProvider.notifier).select(task.id);
               } else {
-                await repo.setDone(task.id, done);
+                context.push('/tasks/${task.id}');
               }
             },
+            onLongPress: () => showTaskQuickActions(context, ref, task),
+            onToggleDone: (done) => toggleDone(task, done),
             onToggleStar: () => repo.setStarred(task.id, !task.isStarred),
           ),
         ),
@@ -392,7 +478,12 @@ class _TaskList extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(gap + 4, 4, gap + 4, 96),
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) {
-          final columns = Responsive.columns(constraints.crossAxisExtent);
+          // Beside the detail pane the list is half as wide: smaller tiles,
+          // so a tablet still gets a grid.
+          final columns = Responsive.columns(
+            constraints.crossAxisExtent,
+            minTile: wide ? 300 : 420,
+          );
           final rows = (tasks.length / columns).ceil();
           return SliverList.builder(
             itemCount: rows,

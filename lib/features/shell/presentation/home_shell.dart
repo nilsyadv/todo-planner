@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../auth/presentation/saved_login_providers.dart';
+import '../../onboarding/presentation/tour_providers.dart';
 import 'app_drawer.dart';
 
 /// Lets any tab open the side bar of the shell it lives in.
@@ -21,6 +22,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   bool _asking = false;
+  bool _tourOpened = false;
 
   /// After an email login: offer to keep it on this device.
   Future<void> _ask(SaveOffer offer) async {
@@ -57,6 +59,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    // A brand-new account sees the welcome tour once.
+    final showTour = ref.watch(shouldShowTourProvider).value ?? false;
+    if (showTour && !_tourOpened) {
+      _tourOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.push('/welcome');
+      });
+    }
     final offer = ref.watch(saveOfferProvider);
     if (offer != null && !_asking) {
       _asking = true;

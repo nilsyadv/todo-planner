@@ -36,10 +36,16 @@ import 'memory_safety_store.dart';
 
 /// The whole app on an in-memory database with every platform seam faked.
 class TestApp {
-  TestApp({AppSettings settings = const AppSettings(), bool signedIn = true})
-    : db = AppDatabase(NativeDatabase.memory()),
-      accounts = MemoryAccountStore(signedIn ? testAccount : null),
-      settingsStore = MemoryAppSettingsStore(settings);
+  TestApp({
+    AppSettings settings = const AppSettings(),
+    bool signedIn = true,
+    bool tour = false,
+  }) : db = AppDatabase(NativeDatabase.memory()),
+       accounts = MemoryAccountStore(signedIn ? testAccount : null),
+       // The welcome tour is off in tests unless one asks for it.
+       settingsStore = MemoryAppSettingsStore(
+         tour ? settings : settings.copyWith(tourSeen: true),
+       );
 
   final AppDatabase db;
   final MemoryAccountStore accounts;

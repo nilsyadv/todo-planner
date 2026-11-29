@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/painting.dart';
 
 import '../../../core/theme/wallpaper.dart';
+import '../../focus_blocking/domain/block_schedule.dart';
 
 /// A theme is a whole look: color scheme, wallpaper, card style, default
 /// font and its own app icon.
@@ -126,6 +127,12 @@ class AppSettings {
     this.blockSilence = true,
     this.blockWithPomodoro = true,
     this.blockWithClock = true,
+    this.summaryMorning = false,
+    this.summaryMorningMinutes = 8 * 60,
+    this.summaryEvening = false,
+    this.summaryEveningMinutes = 20 * 60,
+    this.blockSchedules = const [],
+    this.tourSeen = false,
   });
 
   final String themeId;
@@ -176,6 +183,19 @@ class AppSettings {
   final bool blockWithPomodoro;
   final bool blockWithClock;
 
+  /// A morning notification with the day's plan, and an evening check-in.
+  /// Times are minutes after midnight.
+  final bool summaryMorning;
+  final int summaryMorningMinutes;
+  final bool summaryEvening;
+  final int summaryEveningMinutes;
+
+  /// Windows when focus blocking runs by itself.
+  final List<BlockSchedule> blockSchedules;
+
+  /// The welcome tour was shown (or skipped) for this account.
+  final bool tourSeen;
+
   AppSettings copyWith({
     String? themeId,
     AppThemeMode? themeMode,
@@ -197,6 +217,12 @@ class AppSettings {
     bool? blockSilence,
     bool? blockWithPomodoro,
     bool? blockWithClock,
+    bool? summaryMorning,
+    int? summaryMorningMinutes,
+    bool? summaryEvening,
+    int? summaryEveningMinutes,
+    List<BlockSchedule>? blockSchedules,
+    bool? tourSeen,
   }) => AppSettings(
     themeId: themeId ?? this.themeId,
     themeMode: themeMode ?? this.themeMode,
@@ -217,6 +243,12 @@ class AppSettings {
     blockSilence: blockSilence ?? this.blockSilence,
     blockWithPomodoro: blockWithPomodoro ?? this.blockWithPomodoro,
     blockWithClock: blockWithClock ?? this.blockWithClock,
+    summaryMorning: summaryMorning ?? this.summaryMorning,
+    summaryMorningMinutes: summaryMorningMinutes ?? this.summaryMorningMinutes,
+    summaryEvening: summaryEvening ?? this.summaryEvening,
+    summaryEveningMinutes: summaryEveningMinutes ?? this.summaryEveningMinutes,
+    blockSchedules: blockSchedules ?? this.blockSchedules,
+    tourSeen: tourSeen ?? this.tourSeen,
   );
 
   /// The Google font in use, or null for the default.

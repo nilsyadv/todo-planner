@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../settings/domain/app_settings.dart';
 import '../../settings/presentation/settings_providers.dart';
 import '../data/channel_focus_block_gateway.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../domain/block_schedule.dart';
 import '../domain/focus_block.dart';
 
 final focusBlockGatewayProvider = Provider<FocusBlockGateway>(
@@ -57,6 +59,50 @@ class FocusBlocker {
     await _gateway.stop();
   }
 }
+
+/// Keeps the phone's copy of the schedules in line with the settings and the
+/// signed-in user. Watched once at the app root.
+final focusScheduleSyncProvider = Provider<void>((ref) {
+  final gateway = ref.watch(focusBlockGatewayProvider);
+  String? last;
+
+  void push(AppSettings s, {required bool signedIn}) {
+    final enabled =
+        signedIn &&
+        s.focusBlocking &&
+        s.blockedApps.isNotEmpty &&
+        s.blockSchedules.any((x) => x.enabled);
+    final schedules = enabled ? s.blockSchedules : const <BlockSchedule>[];
+    // Only talk to the phone when something it needs changed.
+    final key =
+        '$enabled|${encodeSchedules(schedules)}|${s.blockedApps.join(',')}|${s.blockSilence}';
+    if (key == last) return;
+    last = key;
+    gateway.setSchedules(
+      schedules: schedules,
+      packages: s.blockedApps,
+      silence: s.blockSilence,
+      enabled: enabled,
+    );
+  }
+
+  bool signedIn() => ref.read(authControllerProvider).value != null;
+
+  ref.listen(appSettingsControllerProvider, (prev, next) {
+    final s = next.value;
+    if (s != null) push(s, signedIn: signedIn());
+  }, fireImmediately: true);
+
+  // Signing out switches scheduled blocking off for the next person.
+  ref.listen(authControllerProvider, (prev, next) {
+    if (next.hasValue && next.value == null) {
+      push(const AppSettings(), signedIn: false);
+    } else if (next.value != null) {
+      final s = ref.read(appSettingsControllerProvider).value;
+      if (s != null) push(s, signedIn: true);
+    }
+  });
+});
 
 final focusBlockerProvider = Provider<FocusBlocker>((ref) {
   return FocusBlocker(

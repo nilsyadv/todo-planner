@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../features/tasks/domain/daily_summary.dart';
 import '../../features/tasks/domain/task.dart' show Task;
 import 'reminder_scheduler.dart';
 
@@ -37,6 +38,11 @@ class ModeSwitchingReminderScheduler implements ReminderScheduler {
       await notification.sync(tasks);
     }
   }
+
+  // Summaries are quiet notifications whatever the reminder mode is.
+  @override
+  Future<void> syncSummaries(List<SummaryNotification> plan) =>
+      notification.syncSummaries(plan);
 
   @override
   Future<ReminderPermissions> permissions() => notification.permissions();

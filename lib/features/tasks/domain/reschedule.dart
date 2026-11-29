@@ -70,3 +70,24 @@ List<Reschedule> planReschedule(
   }
   return out;
 }
+
+/// [task]'s due moment on [day]: a timed task keeps its time of day, a
+/// date-only task becomes that date. Pure.
+DateTime moveToDay(Task task, DateTime day) {
+  final due = task.dueAt?.toLocal();
+  if (task.hasDueTime && due != null) {
+    return DateTime(day.year, day.month, day.day, due.hour, due.minute);
+  }
+  return DateTime(day.year, day.month, day.day);
+}
+
+/// The next [weekday] (DateTime.monday ...) strictly after [from].
+DateTime nextWeekday(DateTime from, int weekday) {
+  final start = dateOnly(from);
+  final ahead = (weekday - start.weekday) % 7;
+  return DateTime(
+    start.year,
+    start.month,
+    start.day + (ahead == 0 ? 7 : ahead),
+  );
+}

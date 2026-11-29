@@ -216,6 +216,38 @@ void main() {
     await a.shutDown(tester);
   });
 
+  testWidgets('about and the tour', (tester) async {
+    final a = await app(tester);
+    await tab(tester, 'About');
+    await scrollThrough(tester);
+    await tapText(tester, 'Take the tour');
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    await a.shutDown(tester);
+  });
+
+  testWidgets('categories and templates, dialog', (tester) async {
+    final a = await app(tester);
+    await openMenu(tester, 'Categories');
+    await scrollThrough(tester);
+    await tester.tap(find.byTooltip('Add category'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(AlertDialog),
+      const Offset(0, -300),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Templates'));
+    await tester.pumpAndSettle();
+    await scrollThrough(tester);
+    await a.shutDown(tester);
+  });
+
   testWidgets('progress', (tester) async {
     final a = await app(tester);
     await tab(tester, 'Mine');

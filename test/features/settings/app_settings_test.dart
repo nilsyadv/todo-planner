@@ -1,11 +1,44 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/core/theme/wallpaper.dart';
+import 'package:planner/features/focus_blocking/domain/block_schedule.dart';
 import 'package:planner/features/settings/data/app_settings_store.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('copyWith keeps and changes every focus and summary field', () {
+    const s = AppSettings();
+    final t = s.copyWith(
+      focusBlocking: true,
+      blockedApps: ['a'],
+      blockSilence: false,
+      blockWithPomodoro: false,
+      blockWithClock: false,
+      summaryMorning: true,
+      summaryMorningMinutes: 500,
+      summaryEvening: true,
+      summaryEveningMinutes: 1300,
+      blockSchedules: const [
+        BlockSchedule(id: 'x', days: 1, startMinutes: 1, endMinutes: 2),
+      ],
+    );
+    expect(t.focusBlocking, isTrue);
+    expect(t.blockedApps, ['a']);
+    expect(t.blockSilence, isFalse);
+    expect(t.blockWithPomodoro, isFalse);
+    expect(t.blockWithClock, isFalse);
+    expect(t.summaryMorning, isTrue);
+    expect(t.summaryMorningMinutes, 500);
+    expect(t.summaryEvening, isTrue);
+    expect(t.summaryEveningMinutes, 1300);
+    expect(t.blockSchedules.single.id, 'x');
+    // Changing one field keeps the rest.
+    final u = t.copyWith(nagMinutes: 5);
+    expect(u.blockSchedules.single.id, 'x');
+    expect(u.summaryEveningMinutes, 1300);
+  });
 
   group('themes', () {
     test('twelve themes, unique ids, the default exists', () {

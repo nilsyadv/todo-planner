@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../settings/domain/app_settings.dart';
+import 'block_schedule.dart';
 
 /// Where a focus session starts: decides which switch applies.
 enum BlockSource { pomodoro, clock }
@@ -95,6 +96,16 @@ abstract interface class FocusBlockGateway {
   });
 
   Future<void> stop();
+
+  /// Hands the repeating windows to the phone, which starts and stops
+  /// blocking at their edges even when the app is closed. [enabled] false (or
+  /// an empty list) clears them.
+  Future<void> setSchedules({
+    required List<BlockSchedule> schedules,
+    required List<String> packages,
+    required bool silence,
+    required bool enabled,
+  });
 
   /// How many times "I need it" was used.
   Future<int> bypassCount();

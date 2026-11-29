@@ -91,9 +91,11 @@ class AppDrawer extends ConsumerWidget {
                     '/library',
                   ),
                   route(Icons.backup_outlined, 'Backup & restore', '/backup'),
+                  route(Icons.delete_outline, 'Recently deleted', '/trash'),
                   route(Icons.settings_outlined, 'Settings', '/settings'),
                   route(Icons.palette_outlined, 'Theme', '/theme'),
                   route(Icons.support_agent, 'Help & contact', '/contact'),
+                  route(Icons.info_outline, 'About', '/about'),
                   if (account != null) ...[
                     const Divider(height: 24),
                     ListTile(

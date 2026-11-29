@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:planner/core/notifications/reminder_scheduler.dart';
+import 'package:planner/features/tasks/domain/daily_summary.dart';
 import 'package:planner/features/tasks/domain/task.dart';
 
 /// No-op scheduler for widget tests (the real one needs platform channels).
@@ -17,6 +18,15 @@ class FakeReminderScheduler implements ReminderScheduler {
 
   @override
   Future<String?> launchTaskId() async => null;
+
+  List<SummaryNotification> summaries = const [];
+  int summarySyncCount = 0;
+
+  @override
+  Future<void> syncSummaries(List<SummaryNotification> plan) async {
+    summaries = plan;
+    summarySyncCount++;
+  }
 
   @override
   Future<void> sync(List<Task> tasks) async {

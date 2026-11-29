@@ -8,6 +8,12 @@ class Responsive {
   /// Widest a form-like page gets (settings, editors): it is centered.
   static const formWidth = 720.0;
 
+  /// From this width the home page shows the list and the open task side by
+  /// side (tablets, landscape).
+  static const twoPaneWidth = 900.0;
+
+  static bool isTwoPane(double width) => width >= twoPaneWidth;
+
   /// Columns for tiles that want at least [minTile] dp each.
   static int columns(double width, {double minTile = 420, int max = 4}) =>
       (width / minTile).floor().clamp(1, max);
