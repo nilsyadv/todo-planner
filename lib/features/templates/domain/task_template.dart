@@ -47,6 +47,7 @@ class TaskTemplate {
     required this.description,
     required this.icon,
     required this.tasks,
+    this.color = 0xFF3F51B5,
   });
 
   final String id;
@@ -54,6 +55,9 @@ class TaskTemplate {
   final String description;
   final IconData icon;
   final List<TemplateTask> tasks;
+
+  /// ARGB colour of the template's banner in the gallery.
+  final int color;
 }
 
 /// The first [weekday] on or after [from].
@@ -113,6 +117,7 @@ RepeatRule _weekly(Set<int> days) =>
 final List<TaskTemplate> builtInTemplates = [
   TaskTemplate(
     id: 'work',
+    color: 0xFFEF6C00,
     name: 'Work',
     description: 'A weekly rhythm: plan, clear the inbox, report.',
     icon: IconData(0xe6f2, fontFamily: 'MaterialIcons'), // work_outline
@@ -164,6 +169,7 @@ final List<TaskTemplate> builtInTemplates = [
   ),
   TaskTemplate(
     id: 'study',
+    color: 0xFF2E7D32,
     name: 'Study',
     description: 'Daily sessions, a weekly review and a practice test.',
     icon: IconData(0xe559, fontFamily: 'MaterialIcons'), // school_outlined
@@ -209,6 +215,7 @@ final List<TaskTemplate> builtInTemplates = [
   ),
   TaskTemplate(
     id: 'fitness',
+    color: 0xFFC62828,
     name: 'Fitness',
     description: 'Three workouts a week, a daily walk, weekly meal prep.',
     icon: IconData(0xe28d, fontFamily: 'MaterialIcons'), // fitness_center
@@ -249,6 +256,7 @@ final List<TaskTemplate> builtInTemplates = [
   ),
   TaskTemplate(
     id: 'travel',
+    color: 0xFF1565C0,
     name: 'Travel',
     description: 'From documents to packing, spread over the weeks before.',
     icon: IconData(0xe539, fontFamily: 'MaterialIcons'), // flight_takeoff
@@ -305,6 +313,7 @@ final List<TaskTemplate> builtInTemplates = [
   ),
   TaskTemplate(
     id: 'birthdays',
+    color: 0xFFC2185B,
     name: 'Birthdays',
     description: 'Never forget one: a yearly reminder plus gift steps.',
     icon: IconData(0xe0d0, fontFamily: 'MaterialIcons'), // cake_outlined
@@ -338,6 +347,7 @@ final List<TaskTemplate> builtInTemplates = [
   ),
   TaskTemplate(
     id: 'wishlist',
+    color: 0xFF6A1B9A,
     name: 'Wishlist',
     description: 'Things you want, without dates. Add links and prices.',
     icon: IconData(0xe87e, fontFamily: 'MaterialIcons'), // favorite_border

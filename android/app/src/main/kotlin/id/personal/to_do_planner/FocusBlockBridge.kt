@@ -52,6 +52,19 @@ object FocusBlockBridge {
                     "stop" -> {
                         FocusBlockPrefs.stop(context)
                         context.stopService(Intent(context, FocusBlockService::class.java))
+                        // Inside a scheduled window blocking carries on.
+                        FocusSchedule.apply(context)
+                        result.success(null)
+                    }
+                    "setSchedules" -> {
+                        FocusBlockPrefs.saveSchedules(
+                            context,
+                            call.argument<String>("schedules") ?: "[]",
+                            call.argument<Boolean>("enabled") ?: false,
+                            (call.argument<List<String>>("packages") ?: emptyList()).toSet(),
+                            call.argument<Boolean>("silence") ?: false,
+                        )
+                        FocusSchedule.apply(context)
                         result.success(null)
                     }
                     "bypassCount" -> result.success(FocusBlockPrefs.bypassCount(context))
@@ -61,6 +74,12 @@ object FocusBlockBridge {
                 result.error("failed", e.message, null)
             }
         }
+    }
+
+    /** Usage access and display-over-apps: the two a block needs. */
+    fun hasPermissions(c: Context): Boolean {
+        val s = status(c)
+        return s["usageAccess"] == true && s["overlay"] == true
     }
 
     private fun status(c: Context): Map<String, Boolean> {

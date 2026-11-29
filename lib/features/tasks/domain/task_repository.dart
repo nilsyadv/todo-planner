@@ -40,6 +40,9 @@ abstract interface class TaskRepository {
   Future<void> deleteTask(String id);
   Future<void> restoreTask(String id);
 
+  /// Tasks deleted but not gone for good, newest deletion first.
+  Stream<List<DeletedTask>> watchDeletedTasks();
+
   Future<void> addSubtask(String taskId, String title);
   Future<void> renameSubtask(String id, String title);
   Future<void> setSubtaskDone(String id, bool done);

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../focus_blocking/domain/block_schedule.dart';
 import '../domain/app_settings.dart';
 
 abstract interface class AppSettingsStore {
@@ -32,6 +33,12 @@ class PrefsAppSettingsStore implements AppSettingsStore {
   static const _blockSilence = 'settings.blockSilence';
   static const _blockPomodoro = 'settings.blockWithPomodoro';
   static const _blockClock = 'settings.blockWithClock';
+  static const _sumMorning = 'settings.summaryMorning';
+  static const _sumMorningAt = 'settings.summaryMorningMinutes';
+  static const _sumEvening = 'settings.summaryEvening';
+  static const _sumEveningAt = 'settings.summaryEveningMinutes';
+  static const _schedules = 'settings.blockSchedules';
+  static const _tourSeen = 'settings.tourSeen';
 
   @override
   Future<AppSettings> load() async {
@@ -67,6 +74,12 @@ class PrefsAppSettingsStore implements AppSettingsStore {
         blockSilence: prefs.getBool(prefix + _blockSilence) ?? true,
         blockWithPomodoro: prefs.getBool(prefix + _blockPomodoro) ?? true,
         blockWithClock: prefs.getBool(prefix + _blockClock) ?? true,
+        summaryMorning: prefs.getBool(prefix + _sumMorning) ?? false,
+        summaryMorningMinutes: prefs.getInt(prefix + _sumMorningAt) ?? 480,
+        summaryEvening: prefs.getBool(prefix + _sumEvening) ?? false,
+        summaryEveningMinutes: prefs.getInt(prefix + _sumEveningAt) ?? 1200,
+        blockSchedules: decodeSchedules(prefs.getString(prefix + _schedules)),
+        tourSeen: prefs.getBool(prefix + _tourSeen) ?? false,
       );
     } catch (e) {
       // Settings are a convenience: never block the app on them.
@@ -104,6 +117,15 @@ class PrefsAppSettingsStore implements AppSettingsStore {
       await prefs.setBool(prefix + _blockSilence, s.blockSilence);
       await prefs.setBool(prefix + _blockPomodoro, s.blockWithPomodoro);
       await prefs.setBool(prefix + _blockClock, s.blockWithClock);
+      await prefs.setBool(prefix + _sumMorning, s.summaryMorning);
+      await prefs.setInt(prefix + _sumMorningAt, s.summaryMorningMinutes);
+      await prefs.setBool(prefix + _sumEvening, s.summaryEvening);
+      await prefs.setInt(prefix + _sumEveningAt, s.summaryEveningMinutes);
+      await prefs.setString(
+        prefix + _schedules,
+        encodeSchedules(s.blockSchedules),
+      );
+      await prefs.setBool(prefix + _tourSeen, s.tourSeen);
     } catch (e) {
       debugPrint('Could not save settings: $e');
     }

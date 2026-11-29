@@ -185,3 +185,18 @@ class TaskDraft {
     );
   }
 }
+
+/// A deleted task as the "Recently deleted" list shows it.
+class DeletedTask {
+  const DeletedTask({
+    required this.id,
+    required this.title,
+    required this.deletedAt,
+    this.dueAt,
+  });
+
+  final String id;
+  final String title;
+  final DateTime deletedAt;
+  final DateTime? dueAt;
+}

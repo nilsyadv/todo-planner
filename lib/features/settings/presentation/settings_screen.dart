@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/undo_popup.dart';
+import '../../../core/notifications/notification_providers.dart';
 import '../../auth/data/saved_login.dart';
 import '../../auth/domain/account.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -14,6 +15,19 @@ import 'settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  /// Turning a summary on also asks for permission to show notifications.
+  Future<void> _toggleSummary(
+    BuildContext context,
+    WidgetRef ref,
+    bool on,
+    Future<void> Function(bool) set,
+  ) async {
+    await set(on);
+    if (on) {
+      await ref.read(reminderSchedulerProvider).requestNotificationPermission();
+    }
+  }
 
   /// Turning the lock on first proves the phone has a lock and that the
   /// person can pass it, so they cannot lock themselves out.
@@ -121,6 +135,27 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
+            title: 'About',
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('About TODO Planner'),
+                  subtitle: const Text('Version and everything the app does'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/about'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.play_circle_outline),
+                  title: const Text('Show the tour again'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/welcome'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _Section(
             title: 'Focus',
             child: ListTile(
               leading: const Icon(Icons.block),
@@ -130,6 +165,56 @@ class SettingsScreen extends ConsumerWidget {
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/focus-blocking'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Daily summary',
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.wb_sunny_outlined),
+                  title: const Text('Morning plan'),
+                  subtitle: Text(
+                    'At ${_timeLabel(context, settings.summaryMorningMinutes)}: '
+                    'how many tasks today and the first one.',
+                  ),
+                  value: settings.summaryMorning,
+                  onChanged: (on) => _toggleSummary(
+                    context,
+                    ref,
+                    on,
+                    controller.setSummaryMorning,
+                  ),
+                ),
+                if (settings.summaryMorning)
+                  _TimeRow(
+                    label: 'Morning time',
+                    minutes: settings.summaryMorningMinutes,
+                    onPick: controller.setSummaryMorningMinutes,
+                  ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.nightlight_outlined),
+                  title: const Text('Evening check-in'),
+                  subtitle: Text(
+                    'At ${_timeLabel(context, settings.summaryEveningMinutes)}: '
+                    'what is still open today.',
+                  ),
+                  value: settings.summaryEvening,
+                  onChanged: (on) => _toggleSummary(
+                    context,
+                    ref,
+                    on,
+                    controller.setSummaryEvening,
+                  ),
+                ),
+                if (settings.summaryEvening)
+                  _TimeRow(
+                    label: 'Evening time',
+                    minutes: settings.summaryEveningMinutes,
+                    onPick: controller.setSummaryEveningMinutes,
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -300,5 +385,42 @@ class _ChoiceTile<T> extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// "8:00 AM" in the phone's own time format.
+String _timeLabel(BuildContext context, int minutes) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60));
+
+/// A row showing a time with a button that opens the time picker.
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.label,
+    required this.minutes,
+    required this.onPick,
+  });
+
+  final String label;
+  final int minutes;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.schedule, size: 18),
+        label: Text('$label: ${_timeLabel(context, minutes)}'),
+        onPressed: () async {
+          final picked = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+          );
+          if (picked != null) onPick(picked.hour * 60 + picked.minute);
+        },
+      ),
+    ),
   );
 }

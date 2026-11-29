@@ -30,7 +30,16 @@ object FocusBlockPrefs {
     /** 0 = no end time (until stopped). */
     fun endAt(c: Context): Long = prefs(c).getLong("endAt", 0L)
 
-    fun start(c: Context, packages: Set<String>, endAt: Long, silence: Boolean) {
+    /** "manual" (Pomodoro / Focus clock) or "schedule" (a repeating window). */
+    fun source(c: Context): String = prefs(c).getString("source", "manual") ?: "manual"
+
+    fun start(
+        c: Context,
+        packages: Set<String>,
+        endAt: Long,
+        silence: Boolean,
+        source: String = "manual",
+    ) {
         val e = prefs(c).edit()
         // Temporary "I need it" permissions belong to one session only.
         for (k in prefs(c).all.keys) if (k.startsWith("allow.")) e.remove(k)
@@ -38,11 +47,38 @@ object FocusBlockPrefs {
             .putStringSet("packages", packages)
             .putLong("endAt", endAt)
             .putBoolean("silence", silence)
+            .putString("source", source)
             .apply()
     }
 
     fun stop(c: Context) {
         prefs(c).edit().putBoolean("active", false).apply()
+    }
+
+    // ---- schedules (set from Flutter; read here so they work app-closed)
+
+    fun schedulesJson(c: Context): String = prefs(c).getString("schedules", "[]") ?: "[]"
+
+    fun scheduleEnabled(c: Context): Boolean = prefs(c).getBoolean("scheduleEnabled", false)
+
+    fun scheduledPackages(c: Context): Set<String> =
+        prefs(c).getStringSet("schedulePackages", emptySet()) ?: emptySet()
+
+    fun scheduledSilence(c: Context): Boolean = prefs(c).getBoolean("scheduleSilence", false)
+
+    fun saveSchedules(
+        c: Context,
+        json: String,
+        enabled: Boolean,
+        packages: Set<String>,
+        silence: Boolean,
+    ) {
+        prefs(c).edit()
+            .putString("schedules", json)
+            .putBoolean("scheduleEnabled", enabled)
+            .putStringSet("schedulePackages", packages)
+            .putBoolean("scheduleSilence", silence)
+            .apply()
     }
 
     fun allowUntil(c: Context, pkg: String): Long = prefs(c).getLong("allow.$pkg", 0L)

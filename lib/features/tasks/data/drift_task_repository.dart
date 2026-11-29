@@ -414,6 +414,25 @@ class DriftTaskRepository implements TaskRepository {
   }
 
   @override
+  Stream<List<DeletedTask>> watchDeletedTasks() {
+    final query = _db.select(_db.tasks)
+      ..where((t) => t.deletedAt.isNotNull())
+      ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)])
+      ..limit(200);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          DeletedTask(
+            id: r.id,
+            title: r.title,
+            deletedAt: r.deletedAt!,
+            dueAt: r.dueAt,
+          ),
+      ],
+    );
+  }
+
+  @override
   Future<void> restoreTask(String id) {
     return (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
       TasksCompanion(deletedAt: const Value(null), updatedAt: Value(_now())),

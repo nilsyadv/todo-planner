@@ -255,4 +255,8 @@ const categoryColors = <int>[
   0xFF00ACC1,
   0xFF6D4C41,
   0xFF546E7A,
+  0xFFD81B60,
+  0xFF3949AB,
+  0xFF00897B,
+  0xFFFFB300,
 ];

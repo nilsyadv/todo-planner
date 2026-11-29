@@ -31,6 +31,8 @@ class TaskTile extends StatelessWidget {
     required this.onTap,
     required this.onToggleDone,
     required this.onToggleStar,
+    this.onLongPress,
+    this.selected = false,
     this.inset = 16,
     this.verticalMargin = 5,
   });
@@ -40,6 +42,12 @@ class TaskTile extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<bool> onToggleDone;
   final VoidCallback onToggleStar;
+
+  /// Long press: the quick actions menu.
+  final VoidCallback? onLongPress;
+
+  /// The task open in the tablet's detail pane.
+  final bool selected;
 
   /// Side margin; smaller when tiles sit side by side in a grid.
   final double inset;
@@ -107,12 +115,23 @@ class TaskTile extends StatelessWidget {
         ),
         child: Material(
           color: cardSurface(context),
-          shape: cardShape(context),
+          shape: selected
+              ? RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: scheme.primary, width: 2),
+                )
+              : cardShape(context),
           elevation: 6,
           shadowColor: cardShadow(context),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
+            onLongPress: onLongPress == null
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    onLongPress!();
+                  },
             child: SizedBox(
               height: tileHeight,
               child: Row(

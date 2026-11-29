@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/layout/responsive.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/wallpaper.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../../core/widgets/fade_slide_in.dart';
+import '../../../../core/widgets/pressable.dart';
 import '../../../tasks/domain/task.dart';
 import '../../../tasks/presentation/providers/task_providers.dart';
 import '../../domain/category.dart';
@@ -11,43 +15,106 @@ import '../providers/category_providers.dart';
 String _countText(int n) =>
     n == 0 ? 'No tasks' : (n == 1 ? '1 task' : '$n tasks');
 
-/// The categories list (a tab of the Categories & templates page).
+/// The categories as cards: colour, name, how many tasks and how far along
+/// they are (a tab of the Categories & templates page).
 class CategoriesView extends ConsumerWidget {
   const CategoriesView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final categories = ref.watch(categoriesProvider);
-    // Tasks per category, so the list shows what a delete would be blocked by.
+    // Tasks per category: all and done, so a card shows progress and what a
+    // delete would be blocked by.
     final counts = <String, int>{};
+    final done = <String, int>{};
     for (final t in ref.watch(allTasksProvider).value ?? const <Task>[]) {
       final id = t.categoryId;
-      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+      if (id == null) continue;
+      counts[id] = (counts[id] ?? 0) + 1;
+      if (t.isDone) done[id] = (done[id] ?? 0) + 1;
     }
     return categories.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Something went wrong: $e')),
-      data: (list) => list.isEmpty
-          ? const Center(child: Text('No categories'))
-          : ListView(
-              children: [
-                for (final c in list)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Color(c.colorValue),
-                      radius: 12,
-                    ),
-                    title: Text(c.name),
-                    subtitle: Text(_countText(counts[c.id] ?? 0)),
-                    onTap: () => editCategory(context, ref, c),
-                    trailing: IconButton(
-                      tooltip: 'Delete ${c.name}',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _confirmDelete(context, ref, c),
+      data: (list) {
+        if (list.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.label_outline,
+                    size: 56,
+                    color: theme.colorScheme.outline,
+                  ),
+                  const SizedBox(height: 12),
+                  Text('No categories', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Categories group your tasks by colour.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => editCategory(context, ref, null),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add a category'),
+                  ),
+                ],
+              ),
             ),
+          );
+        }
+        final total = counts.values.fold<int>(0, (a, b) => a + b);
+        return LayoutBuilder(
+          builder: (context, box) {
+            final columns = Responsive.columns(box.maxWidth, minTile: 320);
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                  child: Text(
+                    '${list.length} ${list.length == 1 ? 'category' : 'categories'}'
+                    ' · ${total == 0 ? 'no tasks yet' : '$total tasks sorted'}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                TileRows(
+                  columns: columns,
+                  gap: 12,
+                  children: [
+                    for (var i = 0; i < list.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FadeSlideIn(
+                          index: i,
+                          key: ValueKey(list[i].id),
+                          child: _CategoryCard(
+                            category: list[i],
+                            total: counts[list[i].id] ?? 0,
+                            done: done[list[i].id] ?? 0,
+                            onEdit: () => editCategory(context, ref, list[i]),
+                            onDelete: () =>
+                                _confirmDelete(context, ref, list[i]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -125,6 +192,135 @@ Future<void> editCategory(
   }
 }
 
+/// One category: a colour tile with its initial, the name, the count and a
+/// progress bar in its own colour.
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.category,
+    required this.total,
+    required this.done,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Category category;
+  final int total;
+  final int done;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = Color(category.colorValue);
+    final flat =
+        theme.extension<WallpaperTheme>()?.motif == WallpaperMotif.plain;
+    final initial = category.name.trim().isEmpty
+        ? '?'
+        : category.name.trim().characters.first.toUpperCase();
+
+    return Pressable(
+      scale: 0.98,
+      child: Material(
+        color: cardSurface(context),
+        shape: cardShape(context, radius: 22),
+        elevation: flat ? 0 : 5,
+        shadowColor: color.withValues(alpha: 0.35),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onEdit,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: flat
+                        ? null
+                        : LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              color,
+                              HSLColor.fromColor(color)
+                                  .withLightness(
+                                    (HSLColor.fromColor(color).lightness - 0.12)
+                                        .clamp(0.0, 1.0),
+                                  )
+                                  .toColor(),
+                            ],
+                          ),
+                    color: flat ? color : null,
+                  ),
+                  child: Text(
+                    initial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _countText(total),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (total > 0) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: done / total,
+                            minHeight: 6,
+                            color: color,
+                            backgroundColor: color.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$done of $total finished',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Delete ${category.name}',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CategoryDialog extends StatefulWidget {
   const _CategoryDialog({this.initial});
 
@@ -155,6 +351,17 @@ class _CategoryDialogState extends State<_CategoryDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // A live preview: how it will look as a card.
+          Center(
+            child: Chip(
+              avatar: CircleAvatar(backgroundColor: Color(_color), radius: 8),
+              label: Text(
+                _name.text.trim().isEmpty ? 'Category name' : _name.text.trim(),
+              ),
+              side: BorderSide(color: Color(_color), width: 1.5),
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _name,
             autofocus: true,
@@ -164,20 +371,42 @@ class _CategoryDialogState extends State<_CategoryDialog> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
+          Text('Colour', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 10),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 10,
+            runSpacing: 10,
             children: [
               for (final c in categoryColors)
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => setState(() => _color = c),
-                  child: CircleAvatar(
-                    backgroundColor: Color(c),
-                    radius: 16,
-                    child: _color == c
-                        ? const Icon(Icons.check, color: Colors.white, size: 18)
-                        : null,
+                Semantics(
+                  button: true,
+                  selected: _color == c,
+                  label: 'Colour',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => _color = c),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Color(c),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _color == c
+                              ? Theme.of(context).colorScheme.onSurface
+                              : Colors.transparent,
+                          width: 2.5,
+                        ),
+                      ),
+                      child: _color == c
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 18,
+                            )
+                          : null,
+                    ),
                   ),
                 ),
             ],

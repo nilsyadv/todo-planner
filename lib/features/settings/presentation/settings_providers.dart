@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/platform/app_icon.dart';
 import '../../../core/platform/user_media.dart';
 import '../../../core/tenancy/tenant_providers.dart';
+import '../../focus_blocking/domain/block_schedule.dart';
 import '../data/app_settings_store.dart';
 import '../domain/app_settings.dart';
 
@@ -75,6 +76,38 @@ class AppSettingsController extends _$AppSettingsController {
 
   Future<void> setBlockWithClock(bool on) =>
       _update((s) => s.copyWith(blockWithClock: on));
+
+  Future<void> setSummaryMorning(bool on) =>
+      _update((s) => s.copyWith(summaryMorning: on));
+
+  Future<void> setSummaryMorningMinutes(int m) =>
+      _update((s) => s.copyWith(summaryMorningMinutes: m));
+
+  Future<void> setSummaryEvening(bool on) =>
+      _update((s) => s.copyWith(summaryEvening: on));
+
+  Future<void> setSummaryEveningMinutes(int m) =>
+      _update((s) => s.copyWith(summaryEveningMinutes: m));
+
+  /// Adds a schedule, or replaces the one with the same id.
+  Future<void> saveBlockSchedule(BlockSchedule schedule) => _update((s) {
+    final list = [...s.blockSchedules];
+    final i = list.indexWhere((x) => x.id == schedule.id);
+    i < 0 ? list.add(schedule) : list[i] = schedule;
+    return s.copyWith(blockSchedules: list);
+  });
+
+  Future<void> removeBlockSchedule(String id) => _update(
+    (s) => s.copyWith(
+      blockSchedules: [
+        for (final x in s.blockSchedules)
+          if (x.id != id) x,
+      ],
+    ),
+  );
+
+  Future<void> setTourSeen(bool seen) =>
+      _update((s) => s.copyWith(tourSeen: seen));
 
   Future<void> setThemeAppIcon(bool on) =>
       _update((s) => s.copyWith(themeAppIcon: on));

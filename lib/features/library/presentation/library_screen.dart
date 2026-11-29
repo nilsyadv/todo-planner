@@ -42,23 +42,82 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Categories & templates'),
-          bottom: TabBar(
-            controller: _tabs,
-            tabs: const [
-              Tab(icon: Icon(Icons.label_outline), text: 'Categories'),
-              Tab(
-                icon: Icon(Icons.dashboard_customize_outlined),
-                text: 'Templates',
+          // Two pill tabs in the theme's colours, not a plain underline.
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(60),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: TabBar(
+                  controller: _tabs,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  splashFactory: NoSplash.splashFactory,
+                  indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  labelColor: Theme.of(context).colorScheme.onPrimary,
+                  unselectedLabelColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  tabs: const [
+                    Tab(
+                      height: 38,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.label_outline, size: 18),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Categories',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Tab(
+                      height: 38,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.dashboard_customize_outlined, size: 18),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Templates',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
         floatingActionButton: _tabs.index == 0
-            ? FloatingActionButton(
+            ? FloatingActionButton.extended(
                 heroTag: null,
+                shape: const StadiumBorder(),
                 tooltip: 'Add category',
                 onPressed: () => editCategory(context, ref, null),
-                child: const Icon(Icons.add),
+                icon: const Icon(Icons.add),
+                label: const Text('New category'),
               )
             : null,
         body: TabBarView(

@@ -9,6 +9,7 @@ import 'features/auth/presentation/app_lock.dart';
 import 'core/theme/app_scroll.dart';
 import 'core/theme/app_theme.dart';
 import 'features/backup/presentation/backup_providers.dart';
+import 'features/focus_blocking/presentation/focus_block_providers.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/settings/presentation/settings_providers.dart';
 import 'features/widget/presentation/widget_providers.dart';
@@ -22,6 +23,7 @@ class PlannerApp extends ConsumerWidget {
     ref.watch(reminderSyncProvider);
     ref.watch(widgetSyncProvider);
     ref.watch(autoBackupRunnerProvider);
+    ref.watch(focusScheduleSyncProvider);
     final settings =
         ref.watch(appSettingsControllerProvider).value ?? const AppSettings();
     final option = themeById(settings.themeId);

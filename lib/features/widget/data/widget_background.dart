@@ -7,6 +7,8 @@ import '../../../core/notifications/alarm_gateway.dart';
 import '../../../core/notifications/alarm_reminder_scheduler.dart';
 import '../../../core/notifications/local_notification_scheduler.dart';
 import '../../../core/notifications/mode_switching_scheduler.dart';
+import '../../../core/notifications/notification_providers.dart'
+    show syncNotifications;
 import '../../../core/tenancy/tenant.dart';
 import '../../../core/time/local_zone.dart';
 import '../../settings/data/app_settings_store.dart';
@@ -66,7 +68,7 @@ Future<void> widgetBackgroundCallback(Uri? uri) async {
           alarmMode: () => settings.alarmMode,
         );
         await scheduler.init();
-        await scheduler.sync(tasks);
+        await syncNotifications(scheduler, tasks, settings);
       } catch (e) {
         debugPrint('Reminder sync from widget failed: $e');
       }

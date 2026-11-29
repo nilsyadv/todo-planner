@@ -18,9 +18,19 @@ import '../widgets/task_details_fields.dart';
 import '../widgets/task_tile.dart' show formatDue;
 
 class TaskDetailScreen extends ConsumerWidget {
-  const TaskDetailScreen({super.key, required this.taskId});
+  const TaskDetailScreen({
+    super.key,
+    required this.taskId,
+    this.embedded = false,
+    this.onClosed,
+  });
 
   final String taskId;
+
+  /// Shown inside the tablet pane: no back button, and "close" calls
+  /// [onClosed] instead of leaving the page.
+  final bool embedded;
+  final VoidCallback? onClosed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,11 +43,18 @@ class TaskDetailScreen extends ConsumerWidget {
         body: Center(child: Text('Something went wrong: $e')),
       ),
       data: (t) => t == null
-          ? Scaffold(
-              appBar: AppBar(),
-              body: const Center(child: Text('Task not found')),
-            )
-          : _TaskEditor(key: ValueKey(t.id), task: t),
+          ? (embedded
+                ? const TaskDetailPlaceholder()
+                : Scaffold(
+                    appBar: AppBar(),
+                    body: const Center(child: Text('Task not found')),
+                  ))
+          : _TaskEditor(
+              key: ValueKey(t.id),
+              task: t,
+              embedded: embedded,
+              onClosed: onClosed,
+            ),
     );
   }
 }
@@ -47,9 +64,16 @@ enum _EditScope { following, all }
 /// Holds the edit draft. Scalar fields save on "Save"; checklist changes
 /// are written immediately.
 class _TaskEditor extends ConsumerStatefulWidget {
-  const _TaskEditor({super.key, required this.task});
+  const _TaskEditor({
+    super.key,
+    required this.task,
+    this.embedded = false,
+    this.onClosed,
+  });
 
   final Task task;
+  final bool embedded;
+  final VoidCallback? onClosed;
 
   @override
   ConsumerState<_TaskEditor> createState() => _TaskEditorState();
@@ -107,7 +131,7 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
       await repo.updateTask(task.id, draft);
     }
     await ensureReminderPermission(ref, draft);
-    if (mounted) context.pop();
+    if (mounted) _close();
   }
 
   Future<void> _occurrenceAction({required bool complete}) async {
@@ -142,13 +166,22 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
     final id = widget.task.id;
     await repo.deleteTask(id);
     if (!mounted) return;
-    context.pop();
+    _close();
     if (overlay.mounted) {
       showUndoPopup(
         overlay,
         message: 'Task deleted',
         onUndo: () => repo.restoreTask(id),
       );
+    }
+  }
+
+  /// Leaves the editor: the page closes, or the tablet pane empties.
+  void _close() {
+    if (widget.embedded) {
+      widget.onClosed?.call();
+    } else {
+      context.pop();
     }
   }
 
@@ -164,6 +197,7 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         title: const Text('Edit task'),
         actions: [
           IconButton(
@@ -250,6 +284,40 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
               onAdd: (t) => repo.addSubtask(task.id, t),
               onDelete: repo.deleteSubtask,
               onToggle: repo.setSubtaskDone,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The empty right-hand pane on a tablet.
+class TaskDetailPlaceholder extends StatelessWidget {
+  const TaskDetailPlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.touch_app_outlined,
+              size: 56,
+              color: theme.colorScheme.outline,
+            ),
+            const SizedBox(height: 12),
+            Text('Select a task', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Its details open here.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

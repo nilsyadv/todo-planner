@@ -9,10 +9,13 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/set_password_screen.dart';
 import '../../features/backup/presentation/backup_screen.dart';
 import '../../features/clock/presentation/clock_screen.dart';
+import '../../features/about/presentation/about_screen.dart';
 import '../../features/focus/presentation/pomodoro_screen.dart';
 import '../../features/focus_blocking/presentation/focus_blocking_screen.dart';
 import '../../features/habits/presentation/habits_screen.dart';
+import '../../features/onboarding/presentation/tour_screen.dart';
 import '../../features/review/presentation/review_screen.dart';
+import '../../features/trash/presentation/trash_screen.dart';
 import '../../features/notes/presentation/note_editor_screen.dart';
 import '../../features/notes/presentation/notes_screen.dart';
 import '../../features/planner/presentation/planner_screen.dart';
@@ -166,6 +169,20 @@ GoRouter appRouter(Ref ref) {
           PomodoroScreen(taskId: state.uri.queryParameters['task']),
           form: true,
         ),
+      ),
+      GoRoute(
+        path: '/trash',
+        pageBuilder: (context, state) =>
+            _page(state, const TrashScreen(), form: true),
+      ),
+      GoRoute(
+        path: '/about',
+        pageBuilder: (context, state) =>
+            _page(state, const AboutScreen(), form: true),
+      ),
+      GoRoute(
+        path: '/welcome',
+        pageBuilder: (context, state) => _page(state, const TourScreen()),
       ),
       GoRoute(
         path: '/review',

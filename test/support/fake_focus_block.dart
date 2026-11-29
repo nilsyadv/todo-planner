@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:planner/features/focus_blocking/domain/block_schedule.dart';
 import 'package:planner/features/focus_blocking/domain/focus_block.dart';
 
 class FakeFocusBlockGateway implements FocusBlockGateway {
@@ -46,6 +47,29 @@ class FakeFocusBlockGateway implements FocusBlockGateway {
 
   @override
   Future<void> stop() async => stops++;
+
+  final scheduleCalls =
+      <
+        ({
+          List<BlockSchedule> schedules,
+          List<String> packages,
+          bool silence,
+          bool enabled,
+        })
+      >[];
+
+  @override
+  Future<void> setSchedules({
+    required List<BlockSchedule> schedules,
+    required List<String> packages,
+    required bool silence,
+    required bool enabled,
+  }) async => scheduleCalls.add((
+    schedules: schedules,
+    packages: packages,
+    silence: silence,
+    enabled: enabled,
+  ));
 
   @override
   Future<int> bypassCount() async => bypass;

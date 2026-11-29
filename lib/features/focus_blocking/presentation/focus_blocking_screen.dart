@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/wallpaper.dart';
 import '../../settings/domain/app_settings.dart';
 import '../../settings/presentation/settings_providers.dart';
+import '../domain/block_schedule.dart';
 import '../domain/focus_block.dart';
 import 'focus_block_providers.dart';
 
@@ -255,6 +257,44 @@ class _FocusBlockingScreenState extends ConsumerState<FocusBlockingScreen> {
                     kind: 'battery',
                   ),
                 ]),
+                section('Schedules'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Block by itself at set times, even when no Pomodoro is '
+                    'running. Needs the two required permissions above.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                card([
+                  for (final sch in settings.blockSchedules)
+                    ListTile(
+                      leading: const Icon(Icons.schedule),
+                      title: Text(
+                        '${describeDays(sch.days)}  ·  '
+                        '${_timeLabel(context, sch.startMinutes)} - '
+                        '${_timeLabel(context, sch.endMinutes)}',
+                      ),
+                      subtitle: sch.overnight
+                          ? const Text('Runs past midnight')
+                          : null,
+                      trailing: Switch(
+                        value: sch.enabled,
+                        onChanged: (on) => controller.saveBlockSchedule(
+                          sch.copyWith(enabled: on),
+                        ),
+                      ),
+                      onTap: () =>
+                          showScheduleDialog(context, ref, schedule: sch),
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.add),
+                    title: const Text('Add a schedule'),
+                    onTap: () => showScheduleDialog(context, ref),
+                  ),
+                ]),
                 section('Apps to block'),
                 TextField(
                   onChanged: (v) => setState(() => _query = v),
@@ -309,4 +349,142 @@ class _FocusBlockingScreenState extends ConsumerState<FocusBlockingScreen> {
       ),
     );
   }
+}
+
+/// "9:00 AM" in the phone's own time format.
+String _timeLabel(BuildContext context, int minutes) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60));
+
+const _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/// Add (schedule == null) or edit a repeating blocking window.
+Future<void> showScheduleDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  BlockSchedule? schedule,
+}) {
+  final controller = ref.read(appSettingsControllerProvider.notifier);
+  var days = schedule?.days ?? BlockSchedule.weekdays;
+  var start = schedule?.startMinutes ?? 9 * 60;
+  var end = schedule?.endMinutes ?? 17 * 60;
+  String? error;
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (dialog, setState) {
+        Future<void> pick(bool isStart) async {
+          final minutes = isStart ? start : end;
+          final picked = await showTimePicker(
+            context: dialog,
+            initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+          );
+          if (picked == null) return;
+          setState(() {
+            final m = picked.hour * 60 + picked.minute;
+            isStart ? start = m : end = m;
+            error = null;
+          });
+        }
+
+        return AlertDialog(
+          scrollable: true,
+          title: Text(schedule == null ? 'New schedule' : 'Edit schedule'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Block on'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    FilterChip(
+                      label: Text(_dayLetters[i]),
+                      selected: days & (1 << i) != 0,
+                      onSelected: (on) => setState(() {
+                        days = on ? days | (1 << i) : days & ~(1 << i);
+                        error = null;
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.login, size: 18),
+                    label: Text('From ${_timeLabel(dialog, start)}'),
+                    onPressed: () => pick(true),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.logout, size: 18),
+                    label: Text('Until ${_timeLabel(dialog, end)}'),
+                    onPressed: () => pick(false),
+                  ),
+                ],
+              ),
+              if (end <= start && end != start)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Ends the next morning.',
+                    style: Theme.of(dialog).textTheme.bodySmall,
+                  ),
+                ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    error!,
+                    style: TextStyle(color: Theme.of(dialog).colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            if (schedule != null)
+              TextButton(
+                onPressed: () async {
+                  Navigator.of(dialog).pop();
+                  await controller.removeBlockSchedule(schedule.id);
+                },
+                child: const Text('Delete'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (days & 0x7F == 0) {
+                  setState(() => error = 'Pick at least one day.');
+                  return;
+                }
+                if (start == end) {
+                  setState(() => error = 'Start and end cannot be the same.');
+                  return;
+                }
+                await controller.saveBlockSchedule(
+                  BlockSchedule(
+                    id: schedule?.id ?? const Uuid().v4(),
+                    days: days,
+                    startMinutes: start,
+                    endMinutes: end,
+                    enabled: schedule?.enabled ?? true,
+                  ),
+                );
+                if (dialog.mounted) Navigator.of(dialog).pop();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

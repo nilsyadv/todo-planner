@@ -4,7 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/settings/domain/app_settings.dart';
 import '../../features/settings/presentation/settings_providers.dart';
+import '../../features/tasks/domain/daily_summary.dart';
+import '../../features/tasks/domain/task.dart' show Task;
 import '../../features/tasks/presentation/providers/task_providers.dart';
 import '../providers/clock_provider.dart';
 import '../providers/local_zone_provider.dart';
@@ -51,6 +54,27 @@ Stream<List<RingingAlarm>> ringingAlarms(Ref ref) =>
 Future<ReminderPermissions> reminderPermissions(Ref ref) =>
     ref.watch(reminderSchedulerProvider).permissions();
 
+/// Reminders and the morning / evening summaries, planned together from the
+/// current tasks and settings.
+Future<void> syncNotifications(
+  ReminderScheduler scheduler,
+  List<Task> tasks,
+  AppSettings settings, {
+  DateTime? now,
+}) async {
+  await scheduler.sync(tasks);
+  await scheduler.syncSummaries(
+    planDailySummaries(
+      tasks: tasks,
+      now: now ?? DateTime.now(),
+      morning: settings.summaryMorning,
+      morningMinutes: settings.summaryMorningMinutes,
+      evening: settings.summaryEvening,
+      eveningMinutes: settings.summaryEveningMinutes,
+    ),
+  );
+}
+
 /// Keeps scheduled notifications in line with the tasks. Watched once at the
 /// app root.
 ///
@@ -71,26 +95,39 @@ Future<void> reminderSync(Ref ref) async {
   // next person on the device does not hear someone else's.
   bool signedIn() => ref.read(authControllerProvider).value != null;
 
+  AppSettings settings() =>
+      ref.read(appSettingsControllerProvider).value ?? const AppSettings();
+
   ref.listen(allTasksProvider, (_, next) {
     final tasks = next.value;
-    if (tasks != null && signedIn()) unawaited(scheduler.sync(tasks));
+    if (tasks != null && signedIn()) {
+      unawaited(syncNotifications(scheduler, tasks, settings()));
+    }
   }, fireImmediately: true);
 
   ref.listen(authControllerProvider, (prev, next) {
     if (next.hasValue && next.value == null) {
-      unawaited(scheduler.sync(const []));
+      unawaited(syncNotifications(scheduler, const [], const AppSettings()));
     }
   });
 
   // Switching between alarm and notification (or the repeat interval)
   // re-plans everything.
   ref.listen(appSettingsControllerProvider, (prev, next) {
-    if (prev?.value?.alarmMode == next.value?.alarmMode &&
-        prev?.value?.nagMinutes == next.value?.nagMinutes) {
+    final a = prev?.value;
+    final b = next.value;
+    if (a?.alarmMode == b?.alarmMode &&
+        a?.nagMinutes == b?.nagMinutes &&
+        a?.summaryMorning == b?.summaryMorning &&
+        a?.summaryMorningMinutes == b?.summaryMorningMinutes &&
+        a?.summaryEvening == b?.summaryEvening &&
+        a?.summaryEveningMinutes == b?.summaryEveningMinutes) {
       return;
     }
     final tasks = ref.read(allTasksProvider).value;
-    if (tasks != null && signedIn()) unawaited(scheduler.sync(tasks));
+    if (tasks != null && signedIn()) {
+      unawaited(syncNotifications(scheduler, tasks, settings()));
+    }
   });
 
   // An alarm starts ringing: show the ring screen (stop / snooze / done).
@@ -111,7 +148,9 @@ Future<void> reminderSync(Ref ref) async {
       ref.invalidate(todayProvider);
       ref.invalidate(reminderPermissionsProvider);
       final tasks = ref.read(allTasksProvider).value;
-      if (tasks != null && signedIn()) unawaited(scheduler.sync(tasks));
+      if (tasks != null && signedIn()) {
+        unawaited(syncNotifications(scheduler, tasks, settings()));
+      }
     },
   );
   ref.onDispose(lifecycle.dispose);

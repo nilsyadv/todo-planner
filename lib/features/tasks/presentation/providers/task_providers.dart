@@ -46,6 +46,15 @@ class TaskFilterController extends _$TaskFilterController {
       state = state.copyWith(includeUndated: value);
 }
 
+/// The task open in the right-hand pane on a tablet (null = none).
+@riverpod
+class SelectedTask extends _$SelectedTask {
+  @override
+  String? build() => null;
+
+  void select(String? id) => state = id;
+}
+
 /// The day the home page lists. Null = today; tapping a day in the week strip
 /// picks another one (the page stays where it is).
 @riverpod

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../domain/block_schedule.dart';
 import '../domain/focus_block.dart';
 
 /// Talks to `FocusBlockBridge.kt`. Android only; elsewhere everything is off.
@@ -89,6 +90,26 @@ class ChannelFocusBlockGateway implements FocusBlockGateway {
       await _channel.invokeMethod<void>('stop');
     } catch (e) {
       debugPrint('Could not stop focus blocking: $e');
+    }
+  }
+
+  @override
+  Future<void> setSchedules({
+    required List<BlockSchedule> schedules,
+    required List<String> packages,
+    required bool silence,
+    required bool enabled,
+  }) async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod<void>('setSchedules', {
+        'schedules': encodeSchedules(schedules),
+        'packages': packages,
+        'silence': silence,
+        'enabled': enabled,
+      });
+    } catch (e) {
+      debugPrint('Could not set focus schedules: $e');
     }
   }
 

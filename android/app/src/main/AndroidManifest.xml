@@ -111,6 +111,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Focus mode: shows a Stay focused screen over apps the user chose to block" />
         </service>
+        <!-- Starts and stops scheduled blocking at the window edges, after a
+             reboot, an update and a clock or time zone change. -->
+        <receiver android:name=".FocusScheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="id.personal.to_do_planner.FOCUS_SCHEDULE" />
+            </intent-filter>
+        </receiver>
         <!-- Optional: removes notifications of blocked apps during focus. -->
         <service
             android:name=".FocusNotificationListener"
