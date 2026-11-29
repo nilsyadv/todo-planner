@@ -46,23 +46,42 @@ class TaskFilterController extends _$TaskFilterController {
       state = state.copyWith(includeUndated: value);
 }
 
-/// What the home page may show: tasks that fall on today (a one-off task due
-/// today, today's turn of a repeating one), plus tasks without a date when
-/// the "No date" chip is on. Past and future days are not listed here (the
-/// calendar has them).
+/// The day the home page lists. Null = today; tapping a day in the week strip
+/// picks another one (the page stays where it is).
+@riverpod
+class HomeDay extends _$HomeDay {
+  @override
+  DateTime? build() => null;
+
+  void select(DateTime day) {
+    final picked = dateOnly(day);
+    state = picked == ref.read(todayProvider) ? null : picked;
+  }
+
+  void backToToday() => state = null;
+}
+
+/// The day shown on the home page.
+@riverpod
+DateTime homeDayResolved(Ref ref) =>
+    ref.watch(homeDayProvider) ?? ref.watch(todayProvider);
+
+/// What the home page may show: tasks that fall on the chosen day (a one-off
+/// task due that day, that day's turn of a repeating one), plus tasks without
+/// a date when the "No date" chip is on and the day is today. Other days are
+/// in the week strip and the calendar.
 @riverpod
 Future<List<Task>> homeTasks(Ref ref) async {
   final all = await ref.watch(allTasksProvider.future);
   final today = ref.watch(todayProvider);
+  final day = ref.watch(homeDayResolvedProvider);
   final includeUndated = ref.watch(taskFilterControllerProvider).includeUndated;
-  final tomorrow = DateTime(today.year, today.month, today.day + 1);
-  final onToday = {
-    for (final e in entriesInRange(all, today, tomorrow)) e.task.id,
-  };
+  final next = DateTime(day.year, day.month, day.day + 1);
+  final onDay = {for (final e in entriesInRange(all, day, next)) e.task.id};
   return [
     for (final t in all)
-      if (onToday.contains(t.id) ||
-          (includeUndated && t.dueAt == null && !t.isRecurring))
+      if (onDay.contains(t.id) ||
+          (includeUndated && day == today && t.dueAt == null && !t.isRecurring))
         t,
   ];
 }

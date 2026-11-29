@@ -119,8 +119,11 @@ void main() {
     test('time per task and per week', () async {
       final now = DateTime(2026, 11, 25, 10);
       await repo.addSession(startedAt: now, seconds: 600);
-      expect(await repo.watchSecondsByTask().first, isEmpty,
-          reason: 'no task, not listed per task');
+      expect(
+        await repo.watchSecondsByTask().first,
+        isEmpty,
+        reason: 'no task, not listed per task',
+      );
       expect(
         await repo.secondsBetween(
           DateTime(2026, 11, 23),

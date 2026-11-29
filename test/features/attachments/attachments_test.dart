@@ -21,8 +21,14 @@ void main() {
   });
 
   test('file names are made safe', () {
-    expect(FileAttachmentFiles.safeName('my plan (v2).pdf'), 'my_plan__v2_.pdf');
-    expect(FileAttachmentFiles.safeName('../../etc/passwd'), '.._.._etc_passwd');
+    expect(
+      FileAttachmentFiles.safeName('my plan (v2).pdf'),
+      'my_plan__v2_.pdf',
+    );
+    expect(
+      FileAttachmentFiles.safeName('../../etc/passwd'),
+      '.._.._etc_passwd',
+    );
     expect(FileAttachmentFiles.safeName(''), 'file');
   });
 
@@ -33,9 +39,8 @@ void main() {
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
       repo = DriftAttachmentRepository(db);
-      taskId = await DriftTaskRepository(db).createTask(
-        const TaskDraft(title: 'Trip'),
-      );
+      taskId = await DriftTaskRepository(db)
+          .createTask(const TaskDraft(title: 'Trip'));
     });
     tearDown(() => db.close());
 
@@ -65,9 +70,8 @@ void main() {
     tester,
   ) async {
     final app = TestApp();
-    final id = await DriftTaskRepository(app.db).createTask(
-      TaskDraft(title: 'Plan trip', dueAt: today),
-    );
+    final id = await DriftTaskRepository(app.db)
+        .createTask(TaskDraft(title: 'Plan trip', dueAt: today));
     app.attachmentFiles.next = const PickedAttachment(
       name: 'map.jpg',
       path: '/x/map.jpg',
@@ -99,10 +103,11 @@ void main() {
 
   testWidgets('a refused file explains why', (tester) async {
     final app = TestApp();
-    await DriftTaskRepository(app.db).createTask(
-      TaskDraft(title: 'Plan trip', dueAt: today),
+    await DriftTaskRepository(app.db)
+        .createTask(TaskDraft(title: 'Plan trip', dueAt: today));
+    app.attachmentFiles.error = const AttachmentException(
+      'That file is too big.',
     );
-    app.attachmentFiles.error = const AttachmentException('That file is too big.');
     await app.pump(tester);
     await tester.tap(find.text('Plan trip'));
     await tester.pumpAndSettle();

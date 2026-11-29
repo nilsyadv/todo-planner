@@ -87,7 +87,6 @@ class SavedLoginController extends AsyncNotifier<String?> {
   }
 }
 
-final savedLoginProvider =
-    AsyncNotifierProvider<SavedLoginController, String?>(
-      SavedLoginController.new,
-    );
+final savedLoginProvider = AsyncNotifierProvider<SavedLoginController, String?>(
+  SavedLoginController.new,
+);

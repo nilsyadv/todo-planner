@@ -63,8 +63,11 @@ void main() {
       categoryId: 'c1',
     );
     expect(review([inWork('x'), inWork('y')]).topCategory, 'Work');
-    expect(review([oneOff('z', due: DateTime(2026, 11, 24), done: true)])
-        .topCategory, isNull);
+    expect(
+      review([oneOff('z', due: DateTime(2026, 11, 24), done: true)])
+          .topCategory,
+      isNull,
+    );
   });
 
   test('an empty week is empty; the text still reads well', () {

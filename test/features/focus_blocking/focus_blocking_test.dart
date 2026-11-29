@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/features/focus_blocking/domain/focus_block.dart';
-import 'package:planner/features/focus_blocking/presentation/focus_block_providers.dart' show FocusBlocker;
+import 'package:planner/features/focus_blocking/presentation/focus_block_providers.dart'
+    show FocusBlocker;
 import 'package:planner/features/settings/domain/app_settings.dart';
 
 import '../../support/drawer_nav.dart';
@@ -30,10 +31,7 @@ void main() {
         reason: 'no apps chosen',
       );
       expect(
-        shouldBlock(
-          on.copyWith(blockWithClock: false),
-          BlockSource.clock,
-        ),
+        shouldBlock(on.copyWith(blockWithClock: false), BlockSource.clock),
         isFalse,
       );
       expect(
@@ -256,9 +254,7 @@ void main() {
       await tester.tap(find.text('Start'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(app.focusBlock.started, hasLength(1));
-      expect(app.focusBlock.started.single.packages, [
-        'com.instagram.android',
-      ]);
+      expect(app.focusBlock.started.single.packages, ['com.instagram.android']);
       // Until about the end of the 25 minute block.
       final left = app.focusBlock.started.single.until!.difference(
         DateTime.now(),
@@ -310,7 +306,6 @@ void main() {
       await app.shutDown(tester);
     });
   });
-
 
   group('Focus clock', () {
     testWidgets('study mode blocks; back to the clock mode stops it', (

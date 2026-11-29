@@ -5,6 +5,7 @@ import '../../../core/layout/responsive.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/theme/wallpaper.dart';
 import '../../../core/widgets/fade_slide_in.dart';
+import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../domain/habit.dart';
 import 'habit_providers.dart';
@@ -150,97 +151,102 @@ class _HabitCard extends ConsumerWidget {
         DateTime(today.year, today.month, today.day - i),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Material(
-        color: cardSurface(context),
-        shape: cardShape(context),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showHabitDialog(context, ref, habit: habit),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            habit.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            '${stats.current} day streak · best ${stats.best} '
-                            '· ${(stats.rate30 * 100).round()}% this month',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (scheduledToday)
-                      IconButton.filled(
-                        tooltip: stats.doneToday
-                            ? 'Undo today'
-                            : 'Mark ${habit.name} done today',
-                        style: IconButton.styleFrom(
-                          backgroundColor: stats.doneToday
-                              ? color
-                              : scheme.onSurface.withValues(alpha: 0.08),
-                          foregroundColor: stats.doneToday
-                              ? Colors.white
-                              : scheme.onSurface,
-                        ),
-                        icon: const Icon(Icons.check),
-                        onPressed: () =>
-                            repo.setDone(habit.id, dayKey(today), !stats.doneToday),
-                      )
-                    else
-                      Text('Rest day', style: theme.textTheme.labelMedium),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final d in days)
-                      _DayDot(
-                        letter: _weekdayLetters[d.weekday - 1],
-                        scheduled: habit.scheduledOn(d),
-                        done: done.contains(dayKey(d)),
-                        color: color,
-                        onTap: () => repo.setDone(
-                          habit.id,
-                          dayKey(d),
-                          !done.contains(dayKey(d)),
+    return Pressable(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Material(
+          color: cardSurface(context),
+          shape: cardShape(context),
+          elevation: 6,
+          shadowColor: cardShadow(context),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showHabitDialog(context, ref, habit: habit),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(5),
                         ),
                       ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              habit.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${stats.current} day streak · best ${stats.best} '
+                              '· ${(stats.rate30 * 100).round()}% this month',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (scheduledToday)
+                        IconButton.filled(
+                          tooltip: stats.doneToday
+                              ? 'Undo today'
+                              : 'Mark ${habit.name} done today',
+                          style: IconButton.styleFrom(
+                            backgroundColor: stats.doneToday
+                                ? color
+                                : scheme.onSurface.withValues(alpha: 0.08),
+                            foregroundColor: stats.doneToday
+                                ? Colors.white
+                                : scheme.onSurface,
+                          ),
+                          icon: const Icon(Icons.check),
+                          onPressed: () => repo.setDone(
+                            habit.id,
+                            dayKey(today),
+                            !stats.doneToday,
+                          ),
+                        )
+                      else
+                        Text('Rest day', style: theme.textTheme.labelMedium),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final d in days)
+                        _DayDot(
+                          letter: _weekdayLetters[d.weekday - 1],
+                          scheduled: habit.scheduledOn(d),
+                          done: done.contains(dayKey(d)),
+                          color: color,
+                          onTap: () => repo.setDone(
+                            habit.id,
+                            dayKey(d),
+                            !done.contains(dayKey(d)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -280,9 +286,8 @@ class _DayDot extends StatelessWidget {
             children: [
               Text(
                 letter,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 4),
               Container(
@@ -370,7 +375,10 @@ Future<void> showHabitDialog(
                               : null,
                           boxShadow: c == color
                               ? const [
-                                  BoxShadow(blurRadius: 4, color: Colors.black38),
+                                  BoxShadow(
+                                    blurRadius: 4,
+                                    color: Colors.black38,
+                                  ),
                                 ]
                               : null,
                         ),

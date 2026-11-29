@@ -65,7 +65,10 @@ class DriftAttachmentRepository implements AttachmentRepository {
   @override
   Future<void> restore(String id) async {
     await (_db.update(_db.attachments)..where((a) => a.id.equals(id))).write(
-      AttachmentsCompanion(deletedAt: const Value(null), updatedAt: Value(_now())),
+      AttachmentsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(_now()),
+      ),
     );
   }
 }

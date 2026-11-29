@@ -61,9 +61,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
   Future<void> _unlock() async {
     if (_asking) return;
     _asking = true;
-    final ok = await ref
-        .read(deviceLockProvider)
-        .unlock('Unlock TODO Planner');
+    final ok = await ref.read(deviceLockProvider).unlock('Unlock TODO Planner');
     _asking = false;
     if (ok && mounted) setState(() => _locked = false);
   }
@@ -89,7 +87,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
     final enabled =
         ref.watch(appSettingsControllerProvider).value?.appLock ?? false;
     final signedIn = ref.watch(authControllerProvider).value != null;
-    final show = enabled && signedIn && _locked && !(widget.ringing?.call() ?? false);
+    final show =
+        enabled && signedIn && _locked && !(widget.ringing?.call() ?? false);
 
     if (show) WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
 
@@ -124,7 +123,11 @@ class _LockScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline, size: 56, color: theme.colorScheme.primary),
+              Icon(
+                Icons.lock_outline,
+                size: 56,
+                color: theme.colorScheme.primary,
+              ),
               const SizedBox(height: 16),
               Text('TODO Planner is locked', style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),

@@ -46,7 +46,9 @@ class FileAttachmentFiles implements AttachmentFiles {
         );
       }
       final name = picked.name;
-      final file = File('${(await _dir()).path}/${_uuid.v4()}-${safeName(name)}');
+      final file = File(
+        '${(await _dir()).path}/${_uuid.v4()}-${safeName(name)}',
+      );
       await file.writeAsBytes(bytes, flush: true);
       return PickedAttachment(
         name: name,

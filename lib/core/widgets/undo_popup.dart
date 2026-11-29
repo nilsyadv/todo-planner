@@ -9,12 +9,8 @@ Future<void> showNoticePopup(
   BuildContext context,
   String message, {
   Duration duration = const Duration(seconds: 2),
-}) => showUndoPopup(
-  context,
-  message: message,
-  onUndo: null,
-  duration: duration,
-);
+}) =>
+    showUndoPopup(context, message: message, onUndo: null, duration: duration);
 
 /// The result of an action ("Task deleted") as a confirmation-style dialog:
 /// an icon, the message, and Undo and Done buttons. It looks like the dialog

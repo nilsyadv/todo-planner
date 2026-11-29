@@ -5,7 +5,19 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 /// Procedural abstract wallpaper art. Each theme has one.
-enum WallpaperMotif { mesh, aurora, waves, circles, rings, dots, diagonal, hud }
+enum WallpaperMotif {
+  mesh,
+  aurora,
+  waves,
+  circles,
+  rings,
+  dots,
+  diagonal,
+  hud,
+
+  /// No art: a flat, clean page (the Sendcircle theme).
+  plain,
+}
 
 /// Everything a theme changes besides the Material color scheme: the
 /// wallpaper (gradient + art, or the person's own photo), the card surface
@@ -47,6 +59,18 @@ class WallpaperTheme extends ThemeExtension<WallpaperTheme> {
   }) {
     final h = HSLColor.fromColor(seed).hue;
     final dark = brightness == Brightness.dark;
+    if (motif == WallpaperMotif.plain) {
+      // Sendcircle: white page, light-grey cards with a hairline, lime accent.
+      return WallpaperTheme(
+        top: dark ? const Color(0xFF0B0B0B) : const Color(0xFFFFFFFF),
+        bottom: dark ? const Color(0xFF111111) : const Color(0xFFF6F6F2),
+        card: dark ? const Color(0xFF171717) : const Color(0xFFF4F4F0),
+        accent: const Color(0xFFC8F23C),
+        motif: motif,
+        cardBorder: dark ? const Color(0xFF2A2A2A) : const Color(0xFFE6E6E0),
+        photoPath: photoPath,
+      );
+    }
     if (motif == WallpaperMotif.hud) {
       // Jarvis: near-black navy, neon cyan.
       return WallpaperTheme(
@@ -79,7 +103,7 @@ class WallpaperTheme extends ThemeExtension<WallpaperTheme> {
               0.55,
               0.075,
             ).toColor().withValues(alpha: 0.92)
-          : Colors.white.withValues(alpha: 0.80),
+          : Colors.white.withValues(alpha: 0.72),
       accent: HSLColor.fromAHSL(1, h, 0.85, dark ? 0.60 : 0.50).toColor(),
       motif: motif,
       photoPath: photoPath,
@@ -125,13 +149,34 @@ Color cardSurface(BuildContext context) =>
     Theme.of(context).extension<WallpaperTheme>()?.card ??
     Theme.of(context).cardColor;
 
-/// Shape for cards/rows: rounded, with the theme's glowing outline if any.
-ShapeBorder cardShape(BuildContext context, {double radius = 16}) {
-  final border = Theme.of(context).extension<WallpaperTheme>()?.cardBorder;
+/// Shape for cards/rows: rounded, with a thin edge. Jarvis and Sendcircle
+/// bring their own outline; every other theme gets a faint "glass" rim, which
+/// is what makes a translucent card look like frosted glass.
+ShapeBorder cardShape(BuildContext context, {double radius = 20}) {
+  final theme = Theme.of(context);
+  final own = theme.extension<WallpaperTheme>()?.cardBorder;
+  final dark = theme.brightness == Brightness.dark;
   return RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
-    side: border == null ? BorderSide.none : BorderSide(color: border),
+    side: BorderSide(
+      color:
+          own ??
+          (dark
+              ? Colors.white.withValues(alpha: 0.10)
+              : Colors.white.withValues(alpha: 0.85)),
+    ),
   );
+}
+
+/// Soft shadow under cards: tinted with the theme's accent, not grey, so it
+/// reads as light rather than dirt. Flat themes (Sendcircle) have none.
+Color cardShadow(BuildContext context) {
+  final theme = Theme.of(context);
+  final w = theme.extension<WallpaperTheme>();
+  if (w == null) return Colors.black.withValues(alpha: 0.2);
+  if (w.motif == WallpaperMotif.plain) return Colors.transparent;
+  final dark = theme.brightness == Brightness.dark;
+  return (dark ? Colors.black : w.accent).withValues(alpha: dark ? 0.5 : 0.28);
 }
 
 /// Paints the theme wallpaper behind [child]. Every page is wrapped in one, so
@@ -178,10 +223,12 @@ class Wallpaper extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
+        // Three stops on a slight diagonal: more depth than two flat ends.
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [w.top, w.bottom],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [w.top, Color.lerp(w.top, w.bottom, 0.55)!, w.bottom],
+          stops: const [0.0, 0.55, 1.0],
         ),
       ),
       child: CustomPaint(
@@ -199,7 +246,7 @@ class _MotifPainter extends CustomPainter {
   final Color accent;
   final bool dark;
 
-  double get _a => dark ? 0.30 : 0.22;
+  double get _a => dark ? 0.38 : 0.30;
 
   void _glow(Canvas c, Offset center, double r, Color color) {
     final shader = ui.Gradient.radial(center, r, [
@@ -223,6 +270,8 @@ class _MotifPainter extends CustomPainter {
       ..strokeWidth = 1.6;
 
     switch (motif) {
+      case WallpaperMotif.plain:
+        break; // a clean page: no art
       case WallpaperMotif.mesh:
         _glow(canvas, Offset(w * 0.1, h * 0.05), u * 0.9, accent);
         _glow(canvas, Offset(w * 0.95, h * 0.35), u * 0.8, _shift(40));

@@ -50,7 +50,9 @@ class PrefsAppSettingsStore implements AppSettingsStore {
             : null,
         appIconId:
             appThemeOptions.any(
-              (t) => t.id == prefs.getString(prefix + _appIcon),
+              (t) =>
+                  t.iconId == null &&
+                  t.id == prefs.getString(prefix + _appIcon),
             )
             ? prefs.getString(prefix + _appIcon)
             : null,

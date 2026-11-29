@@ -55,8 +55,7 @@ class WeeklyReview {
     return best < 0 ? null : best;
   }
 
-  bool get isEmpty =>
-      planned == 0 && habitsScheduled == 0 && focusSeconds == 0;
+  bool get isEmpty => planned == 0 && habitsScheduled == 0 && focusSeconds == 0;
 
   /// Plain text to copy or share.
   String toText() {
@@ -64,8 +63,10 @@ class WeeklyReview {
     final b = StringBuffer(
       'My week, ${f.format(weekStart)} - ${f.format(weekEnd)}\n',
     );
-    b.writeln('Tasks: $completed of $planned done'
-        '${rate == null ? '' : ' (${(rate! * 100).round()}%)'}');
+    b.writeln(
+      'Tasks: $completed of $planned done'
+      '${rate == null ? '' : ' (${(rate! * 100).round()}%)'}',
+    );
     if (missed > 0) b.writeln('Missed: $missed');
     final day = bestDay;
     if (day != null) {
@@ -108,9 +109,11 @@ WeeklyReview computeWeeklyReview({
   final end = DateTime(start.year, start.month, start.day + 7);
   final today = dateOnly(now);
 
-  final entries = entriesInRange(tasks, start, end)
-      .where((e) => e.status != OccurrenceStatus.skipped)
-      .toList();
+  final entries = entriesInRange(
+    tasks,
+    start,
+    end,
+  ).where((e) => e.status != OccurrenceStatus.skipped).toList();
 
   var completed = 0;
   var missed = 0;

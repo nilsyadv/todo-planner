@@ -91,7 +91,6 @@ class Notes extends Table with BaseColumns {
   BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
 }
 
-
 /// A habit done on chosen weekdays (schema v3).
 @DataClassName('HabitRow')
 class Habits extends Table with BaseColumns {

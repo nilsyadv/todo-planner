@@ -1,7 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter/services.dart';
+
 import '../../../../core/theme/wallpaper.dart';
+import '../../../../core/widgets/pressable.dart';
 
 import '../../../categories/domain/category.dart';
 import '../../domain/task.dart';
@@ -96,75 +99,85 @@ class TaskTile extends StatelessWidget {
         ? Color(cat.colorValue)
         : priorityColor(task.priority, scheme);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: inset, vertical: verticalMargin),
-      child: Material(
-        color: cardSurface(context),
-        shape: cardShape(context),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: tileHeight,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(width: 6),
-                Checkbox(
-                  shape: const CircleBorder(),
-                  value: task.isDone,
-                  side: BorderSide(color: barColor, width: 2),
-                  onChanged: (v) => onToggleDone(v ?? false),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            decoration: task.isDone
-                                ? TextDecoration.lineThrough
-                                : null,
-                            color: task.isDone ? scheme.onSurfaceVariant : null,
+    return Pressable(
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: inset,
+          vertical: verticalMargin,
+        ),
+        child: Material(
+          color: cardSurface(context),
+          shape: cardShape(context),
+          elevation: 6,
+          shadowColor: cardShadow(context),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: tileHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(width: 6),
+                  Checkbox(
+                    shape: const CircleBorder(),
+                    value: task.isDone,
+                    side: BorderSide(color: barColor, width: 2),
+                    onChanged: (v) {
+                      HapticFeedback.lightImpact();
+                      onToggleDone(v ?? false);
+                    },
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              decoration: task.isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: task.isDone
+                                  ? scheme.onSurfaceVariant
+                                  : null,
+                            ),
                           ),
-                        ),
-                        if (details.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            // One line; what does not fit is cut (the task
-                            // page shows everything).
-                            child: SizedBox(
-                              height: detailHeight,
-                              child: ClipRect(
-                                child: Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
-                                  children: details,
+                          if (details.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              // One line; what does not fit is cut (the task
+                              // page shows everything).
+                              child: SizedBox(
+                                height: detailHeight,
+                                child: ClipRect(
+                                  child: Wrap(
+                                    spacing: 12,
+                                    runSpacing: 4,
+                                    children: details,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: task.isStarred ? 'Remove star' : 'Star task',
-                  icon: Icon(
-                    task.isStarred ? Icons.star : Icons.star_border,
-                    color: task.isStarred ? Colors.amber : null,
+                  IconButton(
+                    tooltip: task.isStarred ? 'Remove star' : 'Star task',
+                    icon: Icon(
+                      task.isStarred ? Icons.star : Icons.star_border,
+                      color: task.isStarred ? Colors.amber : null,
+                    ),
+                    onPressed: onToggleStar,
                   ),
-                  onPressed: onToggleStar,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -37,7 +37,9 @@ class MissedTasksBanner extends ConsumerWidget {
       if (!host.mounted) return;
       showUndoPopup(
         host,
-        message: plan.length == 1 ? 'Moved 1 task' : 'Moved ${plan.length} tasks',
+        message: plan.length == 1
+            ? 'Moved 1 task'
+            : 'Moved ${plan.length} tasks',
         onUndo: () async {
           for (final e in before.entries) {
             await repo.updateTask(e.key, e.value);

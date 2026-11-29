@@ -112,23 +112,29 @@ void main() {
   });
 
   group('backup', () {
-    test('habits, logs, sessions and attachments survive a round trip', () async {
-      final source = AppDatabase(NativeDatabase.memory());
-      final target = AppDatabase(NativeDatabase.memory());
-      addTearDown(source.close);
-      addTearDown(target.close);
-      final repo = DriftHabitRepository(source);
-      final id = await repo.createHabit(name: 'Read', colorValue: 5);
-      await repo.setDone(id, '2026-11-27', true);
+    test(
+      'habits, logs, sessions and attachments survive a round trip',
+      () async {
+        final source = AppDatabase(NativeDatabase.memory());
+        final target = AppDatabase(NativeDatabase.memory());
+        addTearDown(source.close);
+        addTearDown(target.close);
+        final repo = DriftHabitRepository(source);
+        final id = await repo.createHabit(name: 'Read', colorValue: 5);
+        await repo.setDone(id, '2026-11-27', true);
 
-      final json = await BackupService(source, MemorySafetyCopyStore()).exportJson();
-      expect(jsonDecode(json)['schemaVersion'], 3);
-      final svc = BackupService(target, MemorySafetyCopyStore());
-      await svc.restore(svc.parse(json));
+        final json = await BackupService(
+          source,
+          MemorySafetyCopyStore(),
+        ).exportJson();
+        expect(jsonDecode(json)['schemaVersion'], 3);
+        final svc = BackupService(target, MemorySafetyCopyStore());
+        await svc.restore(svc.parse(json));
 
-      expect(await target.select(target.habits).get(), hasLength(1));
-      expect(await target.select(target.habitLogs).get(), hasLength(1));
-    });
+        expect(await target.select(target.habits).get(), hasLength(1));
+        expect(await target.select(target.habitLogs).get(), hasLength(1));
+      },
+    );
 
     test('an old v2 backup (no habits tables) still restores', () {
       final v2 = jsonEncode({

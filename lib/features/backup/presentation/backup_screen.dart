@@ -111,11 +111,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Future<void> _exportTasks({required bool pdf}) => _run(() async {
     final tasks = await ref.read(allTasksProvider.future);
     final categories = await ref.read(categoriesProvider.future);
-    final rows = exportRows(
-      tasks,
-      {for (final c in categories) c.id: c.name},
-      now: DateTime.now(),
-    );
+    final rows = exportRows(tasks, {
+      for (final c in categories) c.id: c.name,
+    }, now: DateTime.now());
     final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
     final gateway = ref.read(backupFileGatewayProvider);
     final saved = pdf

@@ -15,6 +15,7 @@ class AppThemeOption {
     this.forceDark = false,
     this.font,
     this.tagline = '',
+    this.iconId,
   });
 
   final String id;
@@ -30,6 +31,13 @@ class AppThemeOption {
   /// Google Fonts family used unless the person picks another; null = default.
   final String? font;
   final String tagline;
+
+  /// Which launcher icon this theme uses when it has none of its own (the id
+  /// of another theme); null = its own icon, named by [id].
+  final String? iconId;
+
+  /// The id of the launcher icon alias for this theme.
+  String get launcherIcon => iconId ?? id;
 }
 
 const defaultThemeId = 'teal';
@@ -57,6 +65,15 @@ const appThemeOptions = <AppThemeOption>[
   ),
   AppThemeOption('ocean', 'Ocean', Color(0xFF0277BD), WallpaperMotif.rings),
   AppThemeOption('violet', 'Violet', Color(0xFF7B1FA2), WallpaperMotif.mesh),
+  AppThemeOption(
+    'sendcircle',
+    'Sendcircle',
+    Color(0xFF111111),
+    WallpaperMotif.plain,
+    font: 'Inter',
+    iconId: 'slate',
+    tagline: 'Clean white, black buttons, lime accent',
+  ),
   AppThemeOption('slate', 'Slate', Color(0xFF546E7A), WallpaperMotif.dots),
   AppThemeOption('sunset', 'Sunset', Color(0xFFE64A19), WallpaperMotif.aurora),
   AppThemeOption('cocoa', 'Cocoa', Color(0xFF6D4C41), WallpaperMotif.waves),
@@ -210,5 +227,5 @@ class AppSettings {
   }
 
   /// Which launcher icon should show.
-  String get launcherIconId => appIconId ?? themeById(themeId).id;
+  String get launcherIconId => appIconId ?? themeById(themeId).launcherIcon;
 }

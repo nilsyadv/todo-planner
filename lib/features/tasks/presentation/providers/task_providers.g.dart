@@ -209,18 +209,125 @@ abstract class _$TaskFilterController extends $Notifier<TaskFilter> {
   }
 }
 
-/// What the home page may show: tasks that fall on today (a one-off task due
-/// today, today's turn of a repeating one), plus tasks without a date when
-/// the "No date" chip is on. Past and future days are not listed here (the
-/// calendar has them).
+/// The day the home page lists. Null = today; tapping a day in the week strip
+/// picks another one (the page stays where it is).
+
+@ProviderFor(HomeDay)
+final homeDayProvider = HomeDayProvider._();
+
+/// The day the home page lists. Null = today; tapping a day in the week strip
+/// picks another one (the page stays where it is).
+final class HomeDayProvider extends $NotifierProvider<HomeDay, DateTime?> {
+  /// The day the home page lists. Null = today; tapping a day in the week strip
+  /// picks another one (the page stays where it is).
+  HomeDayProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeDayProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeDayHash();
+
+  @$internal
+  @override
+  HomeDay create() => HomeDay();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DateTime? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DateTime?>(value),
+    );
+  }
+}
+
+String _$homeDayHash() => r'1298bea7958ea4f860128d3970408973d43202a2';
+
+/// The day the home page lists. Null = today; tapping a day in the week strip
+/// picks another one (the page stays where it is).
+
+abstract class _$HomeDay extends $Notifier<DateTime?> {
+  DateTime? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<DateTime?, DateTime?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<DateTime?, DateTime?>,
+              DateTime?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// The day shown on the home page.
+
+@ProviderFor(homeDayResolved)
+final homeDayResolvedProvider = HomeDayResolvedProvider._();
+
+/// The day shown on the home page.
+
+final class HomeDayResolvedProvider
+    extends $FunctionalProvider<DateTime, DateTime, DateTime>
+    with $Provider<DateTime> {
+  /// The day shown on the home page.
+  HomeDayResolvedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeDayResolvedProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeDayResolvedHash();
+
+  @$internal
+  @override
+  $ProviderElement<DateTime> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  DateTime create(Ref ref) {
+    return homeDayResolved(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(DateTime value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DateTime>(value),
+    );
+  }
+}
+
+String _$homeDayResolvedHash() => r'899fdc36154486cef3722f9fde8cfac0e2ab6e7d';
+
+/// What the home page may show: tasks that fall on the chosen day (a one-off
+/// task due that day, that day's turn of a repeating one), plus tasks without
+/// a date when the "No date" chip is on and the day is today. Other days are
+/// in the week strip and the calendar.
 
 @ProviderFor(homeTasks)
 final homeTasksProvider = HomeTasksProvider._();
 
-/// What the home page may show: tasks that fall on today (a one-off task due
-/// today, today's turn of a repeating one), plus tasks without a date when
-/// the "No date" chip is on. Past and future days are not listed here (the
-/// calendar has them).
+/// What the home page may show: tasks that fall on the chosen day (a one-off
+/// task due that day, that day's turn of a repeating one), plus tasks without
+/// a date when the "No date" chip is on and the day is today. Other days are
+/// in the week strip and the calendar.
 
 final class HomeTasksProvider
     extends
@@ -230,10 +337,10 @@ final class HomeTasksProvider
           FutureOr<List<Task>>
         >
     with $FutureModifier<List<Task>>, $FutureProvider<List<Task>> {
-  /// What the home page may show: tasks that fall on today (a one-off task due
-  /// today, today's turn of a repeating one), plus tasks without a date when
-  /// the "No date" chip is on. Past and future days are not listed here (the
-  /// calendar has them).
+  /// What the home page may show: tasks that fall on the chosen day (a one-off
+  /// task due that day, that day's turn of a repeating one), plus tasks without
+  /// a date when the "No date" chip is on and the day is today. Other days are
+  /// in the week strip and the calendar.
   HomeTasksProvider._()
     : super(
         from: null,
@@ -259,7 +366,7 @@ final class HomeTasksProvider
   }
 }
 
-String _$homeTasksHash() => r'a5b6bfdbe3561538d69cd0eed40fb0072cc9881b';
+String _$homeTasksHash() => r'c71486bf56d68e4323623a16dfeef584b62413c5';
 
 /// Filtered and sorted tasks for the list screen.
 

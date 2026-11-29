@@ -6,6 +6,7 @@ import 'core/notifications/notification_providers.dart';
 import 'core/platform/fullscreen.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/presentation/app_lock.dart';
+import 'core/theme/app_scroll.dart';
 import 'core/theme/app_theme.dart';
 import 'features/backup/presentation/backup_providers.dart';
 import 'features/settings/domain/app_settings.dart';
@@ -40,7 +41,9 @@ class PlannerApp extends ConsumerWidget {
       }
       // Applied when the app goes to the background (see AppIconSync).
       ref.read(appIconSyncProvider).request(v.launcherIconId, [
-        for (final t in appThemeOptions) t.id,
+        // Only themes with an icon of their own have a launcher alias.
+        for (final t in appThemeOptions)
+          if (t.iconId == null) t.id,
       ]);
     });
     ref.watch(fullscreenProvider);
@@ -52,6 +55,10 @@ class PlannerApp extends ConsumerWidget {
           ? ThemeMode.dark
           : AppTheme.mode(settings.themeMode),
       routerConfig: ref.watch(appRouterProvider),
+      scrollBehavior: const AppScrollBehavior(),
+      // Themes glide into each other instead of snapping.
+      themeAnimationDuration: const Duration(milliseconds: 450),
+      themeAnimationCurve: Curves.easeInOutCubic,
       // Bar icons follow the theme: light icons on dark, dark on light.
       builder: (context, child) {
         final dark = Theme.of(context).brightness == Brightness.dark;

@@ -28,19 +28,28 @@ void main() {
     });
 
     test('date-only tasks move to today', () {
-      final plan = planReschedule([oneOff('a', due: DateTime(2026, 11, 20))], now);
+      final plan = planReschedule([
+        oneOff('a', due: DateTime(2026, 11, 20)),
+      ], now);
       expect(plan.single.to, DateTime(2026, 11, 27));
     });
 
-    test('a timed task keeps its time; a passed time becomes the next hour', () {
-      final plan = planReschedule([
-        oneOff('late', due: DateTime(2026, 11, 20, 9, 30), hasTime: true),
-        oneOff('later', due: DateTime(2026, 11, 21, 18, 15), hasTime: true),
-      ], now);
-      final byId = {for (final r in plan) r.task.id: r.to};
-      expect(byId['later'], DateTime(2026, 11, 27, 18, 15));
-      expect(byId['late'], DateTime(2026, 11, 27, 15), reason: '09:30 passed');
-    });
+    test(
+      'a timed task keeps its time; a passed time becomes the next hour',
+      () {
+        final plan = planReschedule([
+          oneOff('late', due: DateTime(2026, 11, 20, 9, 30), hasTime: true),
+          oneOff('later', due: DateTime(2026, 11, 21, 18, 15), hasTime: true),
+        ], now);
+        final byId = {for (final r in plan) r.task.id: r.to};
+        expect(byId['later'], DateTime(2026, 11, 27, 18, 15));
+        expect(
+          byId['late'],
+          DateTime(2026, 11, 27, 15),
+          reason: '09:30 passed',
+        );
+      },
+    );
 
     test('at most 5 a day, counting what is already due', () {
       final tasks = [
@@ -69,10 +78,14 @@ void main() {
         updatedAt: c,
         dueAt: due,
       );
-      final plan = planReschedule([
-        t('low', Priority.low, DateTime(2026, 11, 1)),
-        t('high', Priority.high, DateTime(2026, 11, 10)),
-      ], now, perDay: 1);
+      final plan = planReschedule(
+        [
+          t('low', Priority.low, DateTime(2026, 11, 1)),
+          t('high', Priority.high, DateTime(2026, 11, 10)),
+        ],
+        now,
+        perDay: 1,
+      );
       expect(plan.first.task.id, 'high');
       expect(plan.first.to, DateTime(2026, 11, 27));
       expect(plan.last.to, DateTime(2026, 11, 28));
@@ -110,7 +123,10 @@ void main() {
     final repo = DriftTaskRepository(app.db);
     final old = DateTime.now().subtract(const Duration(days: 5));
     await repo.createTask(
-      TaskDraft(title: 'Pay bill', dueAt: DateTime(old.year, old.month, old.day)),
+      TaskDraft(
+        title: 'Pay bill',
+        dueAt: DateTime(old.year, old.month, old.day),
+      ),
     );
     await app.pump(tester);
 

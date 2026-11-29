@@ -221,8 +221,8 @@ class _NoteCard extends ConsumerWidget {
       child: Material(
         color: color,
         shape: cardShape(context, radius: 18),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.3),
+        elevation: 6,
+        shadowColor: cardShadow(context),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/notes/${note.id}'),
