@@ -186,7 +186,8 @@ void main() {
       await tapText(tester, 'Import from file');
       await tapText(tester, 'Replace');
       expect(await titles(), ['From backup']);
-      await tester.pumpAndSettle(); // the "Restored" popup closes itself
+      await tester.pump(const Duration(seconds: 3)); // popup closes itself
+      await tester.pumpAndSettle();
 
       // Restore the safety copy.
       await tester.tap(find.widgetWithText(TextButton, 'Restore'));
@@ -225,7 +226,8 @@ void main() {
 
       // Change data, then restore the Drive copy.
       await repo.createTask(const TaskDraft(title: 'Task B'));
-      await tester.pumpAndSettle(); // let the "Backed up" popup close
+      await tester.pump(const Duration(seconds: 3)); // popup closes itself
+      await tester.pumpAndSettle();
       await tapText(tester, 'Restore from Google Drive');
       expect(find.text('Restore from Google Drive'), findsWidgets);
       await tester.tap(find.byType(SimpleDialogOption).first);

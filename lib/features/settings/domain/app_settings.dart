@@ -104,6 +104,11 @@ class AppSettings {
     this.nagMinutes = 0,
     this.focusMinutes = 25,
     this.breakMinutes = 5,
+    this.focusBlocking = false,
+    this.blockedApps = const [],
+    this.blockSilence = true,
+    this.blockWithPomodoro = true,
+    this.blockWithClock = true,
   });
 
   final String themeId;
@@ -140,6 +145,20 @@ class AppSettings {
   final int focusMinutes;
   final int breakMinutes;
 
+  /// Master switch: cover distracting apps during a focus session.
+  final bool focusBlocking;
+
+  /// Android package names to block (e.g. `com.instagram.android`).
+  final List<String> blockedApps;
+
+  /// Also remove those apps' notifications while blocking.
+  final bool blockSilence;
+
+  /// Block during a Pomodoro focus block / in the Focus clock's study, gym
+  /// and meditation modes.
+  final bool blockWithPomodoro;
+  final bool blockWithClock;
+
   AppSettings copyWith({
     String? themeId,
     AppThemeMode? themeMode,
@@ -156,6 +175,11 @@ class AppSettings {
     int? nagMinutes,
     int? focusMinutes,
     int? breakMinutes,
+    bool? focusBlocking,
+    List<String>? blockedApps,
+    bool? blockSilence,
+    bool? blockWithPomodoro,
+    bool? blockWithClock,
   }) => AppSettings(
     themeId: themeId ?? this.themeId,
     themeMode: themeMode ?? this.themeMode,
@@ -171,6 +195,11 @@ class AppSettings {
     nagMinutes: nagMinutes ?? this.nagMinutes,
     focusMinutes: focusMinutes ?? this.focusMinutes,
     breakMinutes: breakMinutes ?? this.breakMinutes,
+    focusBlocking: focusBlocking ?? this.focusBlocking,
+    blockedApps: blockedApps ?? this.blockedApps,
+    blockSilence: blockSilence ?? this.blockSilence,
+    blockWithPomodoro: blockWithPomodoro ?? this.blockWithPomodoro,
+    blockWithClock: blockWithClock ?? this.blockWithClock,
   );
 
   /// The Google font in use, or null for the default.

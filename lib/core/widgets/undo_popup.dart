@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 /// A short message in the centre of the screen with a Done button. It closes
@@ -14,9 +16,10 @@ Future<void> showNoticePopup(
   duration: duration,
 );
 
-/// "Deleted" confirmation as a small popup with Undo and Done. It closes by
-/// itself after [duration] (a thin bar shows the time left), or at once when
-/// Done or Undo is pressed.
+/// The result of an action ("Task deleted") as a confirmation-style dialog:
+/// an icon, the message, and Undo and Done buttons. It looks like the dialog
+/// that asked "Delete this task?" (see `confirmDelete`). It closes by itself
+/// after [duration], or at once when Done or Undo is pressed. No progress bar.
 Future<void> showUndoPopup(
   BuildContext context, {
   required String message,
@@ -26,12 +29,12 @@ Future<void> showUndoPopup(
   return showDialog<void>(
     context: context,
     builder: (_) =>
-        _UndoPopup(message: message, onUndo: onUndo, duration: duration),
+        _ResultDialog(message: message, onUndo: onUndo, duration: duration),
   );
 }
 
-class _UndoPopup extends StatefulWidget {
-  const _UndoPopup({
+class _ResultDialog extends StatefulWidget {
+  const _ResultDialog({
     required this.message,
     required this.onUndo,
     required this.duration,
@@ -42,94 +45,49 @@ class _UndoPopup extends StatefulWidget {
   final Duration duration;
 
   @override
-  State<_UndoPopup> createState() => _UndoPopupState();
+  State<_ResultDialog> createState() => _ResultDialogState();
 }
 
-class _UndoPopupState extends State<_UndoPopup>
-    with SingleTickerProviderStateMixin {
-  // A controller instead of a Timer: it is disposed with the popup, so
-  // nothing is left running if the page goes away first.
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: widget.duration)
-        ..addStatusListener((s) {
-          if (s == AnimationStatus.completed && mounted) {
-            Navigator.of(context).pop();
-          }
-        })
-        ..forward();
+class _ResultDialogState extends State<_ResultDialog> {
+  // Cancelled in dispose: nothing is left running if the page goes away first.
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.duration, () {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.check_circle, color: scheme.primary, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        widget.message,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      if (widget.onUndo != null)
-                        TextButton(
-                          onPressed: () {
-                            widget.onUndo!();
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text('Undo'),
-                        ),
-                      FilledButton.tonal(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Done'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      scrollable: true,
+      icon: Icon(Icons.check_circle_outline, color: scheme.primary, size: 32),
+      title: Text(widget.message, textAlign: TextAlign.center),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        if (widget.onUndo != null)
+          TextButton(
+            onPressed: () {
+              widget.onUndo!();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Undo'),
           ),
-          // Time left before it closes.
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(22),
-            ),
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) =>
-                  LinearProgressIndicator(value: 1 - _c.value, minHeight: 4),
-            ),
-          ),
-        ],
-      ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ],
     );
   }
 }

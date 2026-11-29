@@ -121,6 +121,19 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _Section(
+            title: 'Focus',
+            child: ListTile(
+              leading: const Icon(Icons.block),
+              title: const Text('Focus blocking'),
+              subtitle: const Text(
+                'Cover Instagram, WhatsApp and other apps while you focus.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/focus-blocking'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _Section(
             title: 'Privacy',
             child: SwitchListTile(
               secondary: const Icon(Icons.lock_outline),
