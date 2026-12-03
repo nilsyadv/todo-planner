@@ -1,3 +1,6 @@
+# Flutter / Dart project root. Paths starting with / are relative to this folder.
+# android/, ios/ and server/ keep their own .gitignore files.
+
 # Miscellaneous
 *.class
 *.log
@@ -12,46 +15,51 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# IntelliJ / Android Studio
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
+# VS Code: keep shared launch/task files, ignore the rest if you add any
 #.vscode/
 
-# Flutter/Dart/Pub related
+# Flutter / Dart / pub
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
 /coverage/
+.widget_preview/
 
-# Symbolication related
+# Symbolication and obfuscation maps (flutter build --split-debug-info / --obfuscate)
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android Studio build artifacts
 /android/app/debug
 /android/app/profile
 /android/app/release
 
-# Widget Preview related
-.widget_preview/
-dart_defines.json
-
-# Release outputs (APK/AAB are ~80 MB), local secrets and tools
+# Release outputs (APK/AAB are about 80 MB)
 /release/
+
+# Local secrets and keys: never commit these
 dart_defines.json
-android/key.properties
-android/*.jks
-server/node_modules/
+/android/key.properties
+/android/*.jks
+**/*.keystore
+**/*.jks
+.env
+.env.*
+!.env.example
+
+# Node proxy
+/server/node_modules/
+
+# Claude Code local files
 .claude/
