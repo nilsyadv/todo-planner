@@ -1,8 +1,0 @@
-{
-  "MAIL_API_KEY": "re_xxxxxxxxxxxxxxxxxxxxxxxx",
-  "MAIL_FROM": "TODO Planner <onboarding@resend.dev>",
-  "GOOGLE_SERVER_CLIENT_ID": "",
-  "MS_CLIENT_ID": "",
-  "PLANNER_PROXY_URL": "",
-  "MAIL_RELAY_TOKEN": ""
-}
