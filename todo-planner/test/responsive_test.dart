@@ -1,0 +1,103 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planner/features/tasks/data/drift_task_repository.dart';
+import 'package:planner/features/tasks/domain/task.dart';
+import 'package:table_calendar/table_calendar.dart';
+
+import 'support/drawer_nav.dart';
+import 'support/test_app.dart';
+
+void main() {
+  setUpAll(TestApp.setUpAll);
+
+  Future<TestApp> appWithTasks(WidgetTester tester, Size size) async {
+    final app = TestApp();
+    final repo = DriftTaskRepository(app.db);
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    for (var i = 0; i < 6; i++) {
+      await repo.createTask(
+        TaskDraft(title: 'Task number $i', dueAt: today, hasDueTime: false),
+      );
+    }
+    await app.pump(tester, size: size);
+    return app;
+  }
+
+  /// Distinct left edges of the task rows currently on screen.
+  Set<int> columnsOf(WidgetTester tester) => {
+    for (var i = 0; i < 6; i++)
+      if (find.text('Task number $i').evaluate().isNotEmpty)
+        tester.getTopLeft(find.text('Task number $i')).dx.round(),
+  };
+
+  testWidgets('task list: one column on a phone', (tester) async {
+    final app = await appWithTasks(tester, const Size(400, 1600));
+    expect(columnsOf(tester), hasLength(1));
+    await app.shutDown(tester);
+  });
+
+  testWidgets('task list: a grid of columns on a wide screen', (tester) async {
+    final app = await appWithTasks(tester, const Size(1300, 1600));
+    final cols = columnsOf(tester);
+    expect(cols.length, inInclusiveRange(2, 4));
+    // Same row => same top.
+    final tops = {
+      for (var i = 0; i < 6; i++)
+        tester.getTopLeft(find.text('Task number $i')).dy.round(),
+    };
+    expect(tops.length, lessThan(6), reason: 'several tiles share a row');
+    await app.shutDown(tester);
+  });
+
+  testWidgets('the side bar is never fixed: pull-out on every size', (
+    tester,
+  ) async {
+    for (final size in const [Size(400, 900), Size(1300, 900)]) {
+      final app = await appWithTasks(tester, size);
+      expect(find.byTooltip('Menu'), findsOneWidget, reason: '$size');
+      expect(find.text('Focus clock'), findsNothing, reason: 'closed: $size');
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Focus clock'), findsOneWidget);
+      await app.shutDown(tester);
+    }
+  });
+
+  testWidgets(
+    'calendar: calendar and the day\'s tasks side by side when wide',
+    (tester) async {
+      final app = await appWithTasks(tester, const Size(1300, 900));
+      await openFromDrawer(tester, 'Calendar');
+      final cal = tester.getRect(
+        find.byWidgetPredicate((w) => w is TableCalendar),
+      );
+      final task = tester.getTopLeft(find.text('Task number 0'));
+      expect(
+        task.dx,
+        greaterThan(cal.right - 1),
+        reason: 'task panel at right',
+      );
+      await app.shutDown(tester);
+    },
+  );
+
+  testWidgets('calendar: stacked on a phone', (tester) async {
+    final app = await appWithTasks(tester, const Size(400, 1600));
+    await openFromDrawer(tester, 'Calendar');
+    final cal = tester.getRect(
+      find.byWidgetPredicate((w) => w is TableCalendar),
+    );
+    final task = tester.getTopLeft(find.text('Task number 0'));
+    expect(task.dy, greaterThan(cal.bottom - 1), reason: 'task list below');
+    await app.shutDown(tester);
+  });
+
+  testWidgets('forms stay a readable width on a wide screen', (tester) async {
+    final app = await appWithTasks(tester, const Size(1600, 900));
+    await openFromDrawer(tester, 'Settings');
+    final width = tester.getSize(find.byType(Scaffold).last).width;
+    expect(width, lessThanOrEqualTo(720));
+    await app.shutDown(tester);
+  });
+}
