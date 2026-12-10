@@ -55,6 +55,83 @@ class AppTheme {
           );
   }
 
+  /// Frost: black ink on warm cream, white frosted cards (and the reverse in
+  /// the dark).
+  static ColorScheme _frost(Brightness b) {
+    const ink = Color(0xFF151515);
+    final base = ColorScheme.fromSeed(seedColor: ink, brightness: b);
+    return b == Brightness.light
+        ? base.copyWith(
+            primary: ink,
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFEDE6DB),
+            onPrimaryContainer: ink,
+            secondaryContainer: const Color(0xFFEDE6DB),
+            onSecondaryContainer: ink,
+            tertiaryContainer: const Color(0xFFEDE6DB),
+            onTertiaryContainer: ink,
+            surface: const Color(0xFFF6F2EC),
+            onSurface: ink,
+            onSurfaceVariant: const Color(0xFF6E6A64),
+            outline: const Color(0xFFD6D0C6),
+          )
+        : base.copyWith(
+            primary: const Color(0xFFF1EDE6),
+            onPrimary: ink,
+            primaryContainer: const Color(0xFF34302B),
+            onPrimaryContainer: const Color(0xFFF1EDE6),
+            secondaryContainer: const Color(0xFF34302B),
+            onSecondaryContainer: const Color(0xFFF1EDE6),
+            tertiaryContainer: const Color(0xFF34302B),
+            onTertiaryContainer: const Color(0xFFF1EDE6),
+            surface: const Color(0xFF141312),
+            onSurface: const Color(0xFFF1EDE6),
+            onSurfaceVariant: const Color(0xFFA39E96),
+            outline: const Color(0xFF3A3733),
+          );
+  }
+
+  /// Eye-comfort scheme: muted tones from the theme's hue, text that is soft
+  /// (never pure black or white) but still passes contrast.
+  static ColorScheme _calm(Color seed, Brightness b) {
+    final h = HSLColor.fromColor(seed).hue;
+    Color hsl(double s, double l) => HSLColor.fromAHSL(1, h, s, l).toColor();
+    final base = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: b,
+      dynamicSchemeVariant: DynamicSchemeVariant.neutral,
+    );
+    if (b == Brightness.light) {
+      final primary = hsl(0.30, 0.34);
+      return base.copyWith(
+        primary: primary,
+        onPrimary: hsl(0.20, 0.97),
+        primaryContainer: hsl(0.28, 0.86),
+        onPrimaryContainer: hsl(0.30, 0.18),
+        secondaryContainer: hsl(0.24, 0.88),
+        onSecondaryContainer: hsl(0.28, 0.20),
+        tertiaryContainer: hsl(0.22, 0.88),
+        surface: hsl(0.22, 0.95),
+        onSurface: hsl(0.14, 0.19),
+        onSurfaceVariant: hsl(0.10, 0.38),
+        outline: hsl(0.14, 0.72),
+      );
+    }
+    return base.copyWith(
+      primary: hsl(0.34, 0.68),
+      onPrimary: hsl(0.20, 0.12),
+      primaryContainer: hsl(0.18, 0.22),
+      onPrimaryContainer: hsl(0.30, 0.86),
+      secondaryContainer: hsl(0.14, 0.20),
+      onSecondaryContainer: hsl(0.20, 0.84),
+      tertiaryContainer: hsl(0.14, 0.20),
+      surface: hsl(0.10, 0.11),
+      onSurface: hsl(0.12, 0.85),
+      onSurfaceVariant: hsl(0.10, 0.66),
+      outline: hsl(0.08, 0.26),
+    );
+  }
+
   static ThemeData _build(
     Brightness brightness,
     AppThemeOption? option,
@@ -62,8 +139,14 @@ class AppTheme {
   ) {
     final t = option ?? themeById(defaultThemeId);
     final flat = t.motif == WallpaperMotif.plain;
+    final frost = t.motif == WallpaperMotif.frost;
+    final calm = t.motif == WallpaperMotif.calm;
     final scheme = flat
         ? _sendcircle(brightness)
+        : frost
+        ? _frost(brightness)
+        : calm
+        ? _calm(t.seed, brightness)
         : ColorScheme.fromSeed(seedColor: t.seed, brightness: brightness);
     final wall = WallpaperTheme.of(
       t.seed,
@@ -83,10 +166,13 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      textTheme: _text(
-        family == null
-            ? base.textTheme
-            : GoogleFonts.getTextTheme(family, base.textTheme),
+      textTheme: _display(
+        _text(
+          family == null
+              ? base.textTheme
+              : GoogleFonts.getTextTheme(family, base.textTheme),
+        ),
+        t.displayFont,
       ),
       extensions: [wall],
       // iOS feel on every device: pages slide in from the right with the
@@ -237,6 +323,18 @@ class AppTheme {
     titleSmall: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
     labelLarge: t.labelLarge?.copyWith(fontWeight: FontWeight.w700),
   );
+
+  /// Big headlines in the theme's display font (Frost: a serif).
+  static TextTheme _display(TextTheme t, String? family) {
+    if (family == null) return t;
+    TextStyle? serif(TextStyle? s) =>
+        s == null ? null : GoogleFonts.getFont(family, textStyle: s);
+    return t.copyWith(
+      displayLarge: serif(t.displayLarge),
+      displayMedium: serif(t.displayMedium),
+      displaySmall: serif(t.displaySmall),
+    );
+  }
 
   static ThemeMode mode(AppThemeMode m) => switch (m) {
     AppThemeMode.system => ThemeMode.system,

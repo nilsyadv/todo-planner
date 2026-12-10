@@ -1,11 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drive_backup_service.dart';
 import 'drive_gateway.dart';
-
-/// How often an automatic backup is due.
-const autoBackupInterval = Duration(hours: 2);
 
 /// When the last automatic backup ran, and why the last attempt failed.
 abstract interface class AutoBackupStore {
@@ -60,10 +59,9 @@ class PrefsAutoBackupStore implements AutoBackupStore {
   }
 }
 
-/// Backs up to the connected cloud (Google Drive or OneDrive) every
-/// [autoBackupInterval]. Runs while the app is open, and catches up when it is
-/// opened or resumed after a longer gap. Silent: it never interrupts the user;
-/// the Backup screen shows the result.
+/// Backs up to the connected cloud when the person leaves: the app goes to
+/// the background or closes, or they sign out. Silent: it never interrupts;
+/// the Backup screen shows the result. One backup is kept in the cloud.
 class AutoBackupService {
   AutoBackupService({
     required this.backup,
@@ -77,34 +75,36 @@ class AutoBackupService {
   bool _running = false;
   DateTime? _lastAttempt;
 
-  /// Minimum gap between attempts. Google's silent sign-in can show a system
-  /// popup; that pauses/resumes the app, and a resume triggers a new attempt.
-  /// Without this gap the popup would reopen forever.
-  static const attemptGap = Duration(minutes: 10);
+  /// Leaving and coming back quickly must not upload again and again.
+  static const attemptGap = Duration(minutes: 1);
 
   DriveGateway get _gateway => backup.gateway;
 
-  /// True when a backup was made.
-  Future<bool> runIfDue() async {
+  /// True when a backup was made. [force] (sign out) ignores the gap.
+  /// Never throws: a failure is stored for the Backup screen.
+  Future<bool> backupNow({
+    bool force = false,
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
     if (_running || !_gateway.isConfigured) return false;
     final now = _now();
     final tried = _lastAttempt;
-    if (tried != null && now.difference(tried) < attemptGap) return false;
-    // Not due yet: do not touch Google at all.
-    final last = await store.lastSuccess();
-    if (last != null && now.difference(last) < autoBackupInterval) {
+    if (!force && tried != null && now.difference(tried) < attemptGap) {
       return false;
     }
     _running = true;
     _lastAttempt = now;
     try {
       final email = await _gateway.signedInEmail();
-      if (email == null) return false; // cloud not connected yet
-      await backup.backupNow();
+      if (email == null) return false; // no cloud account to back up to
+      await backup.backupNow().timeout(timeout);
       await store.saveSuccess(now);
       return true;
     } on DriveException catch (e) {
       await store.saveError(e.message);
+      return false;
+    } on TimeoutException {
+      await store.saveError('Backup took too long. It will retry next time.');
       return false;
     } catch (e) {
       await store.saveError('$e');

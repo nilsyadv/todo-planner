@@ -10,6 +10,9 @@ import 'package:planner/features/auth/domain/account.dart';
 import 'package:planner/core/platform/user_media.dart';
 
 class _Picker implements GoogleAccountPicker {
+  @override
+  Future<void> clearToken(String token) async {}
+
   _Picker(this.result, {this.error, this.tokens = const {}});
   final String? result;
   final Map<String, String> tokens; // scope fragment -> token

@@ -1,8 +1,10 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/wallpaper.dart';
+import '../../../core/theme/handwriting.dart';
+import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../../core/widgets/fade_slide_in.dart';
@@ -42,7 +44,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         actions: [
           IconButton(
             tooltip: _searching ? 'Close search' : 'Search notes',
-            icon: Icon(_searching ? Icons.search_off : Icons.search),
+            icon: Icon(
+              _searching ? CupertinoIcons.xmark : CupertinoIcons.search,
+            ),
             onPressed: () => setState(() {
               _searching = !_searching;
               if (!_searching) _query = '';
@@ -54,7 +58,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         heroTag: null,
         tooltip: 'New note',
         onPressed: () => context.push('/notes/new'),
-        child: const Icon(Icons.edit_note),
+        child: const Icon(CupertinoIcons.square_pencil),
       ),
       body: Column(
         children: [
@@ -66,7 +70,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: const InputDecoration(
                   hintText: 'Search notes',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: Icon(CupertinoIcons.search),
                   isDense: true,
                 ),
               ),
@@ -108,7 +112,7 @@ class _Empty extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              searching ? Icons.search_off : Icons.sticky_note_2_outlined,
+              searching ? CupertinoIcons.search : CupertinoIcons.doc_text,
               size: 56,
               color: theme.colorScheme.outline,
             ),
@@ -208,65 +212,55 @@ class _NoteCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final base = cardSurface(context);
-    final color = note.colorValue == null
-        ? base
-        : Color.alphaBlend(
-            Color(note.colorValue!).withValues(alpha: 0.30),
-            base,
-          );
     final preview = note.preview;
     return Padding(
       padding: const EdgeInsets.all(4),
-      child: Material(
-        color: color,
-        shape: cardShape(context, radius: 18),
-        elevation: 6,
-        shadowColor: cardShadow(context),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push('/notes/${note.id}'),
-          onLongPress: () => showNoteActions(context, ref, note),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: GlassCard(
+        radius: 22,
+        padding: const EdgeInsets.all(14),
+        blur: false,
+        tint: note.colorValue == null ? null : Color(note.colorValue!),
+        onTap: () => context.push('/notes/${note.id}'),
+        onLongPress: () => showNoteActions(context, ref, note),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        note.heading.isEmpty ? 'Empty note' : note.heading,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (note.isPinned)
-                      Icon(
-                        Icons.push_pin,
-                        size: 16,
-                        color: theme.colorScheme.primary,
-                        semanticLabel: 'Pinned',
-                      ),
-                  ],
-                ),
-                if (preview.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    preview,
-                    maxLines: 8,
+                Expanded(
+                  child: Text(
+                    note.heading.isEmpty ? 'Empty note' : note.heading,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ],
+                ),
+                if (note.isPinned)
+                  Icon(
+                    CupertinoIcons.pin_fill,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                    semanticLabel: 'Pinned',
+                  ),
               ],
             ),
-          ),
+            if (preview.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                preview,
+                maxLines: 8,
+                overflow: TextOverflow.ellipsis,
+                style: handwriting(
+                  theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  size: 19,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -295,7 +289,7 @@ Future<void> showNoteActions(BuildContext context, WidgetRef ref, Note note) {
           ),
           ListTile(
             leading: Icon(
-              note.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+              note.isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
             ),
             title: Text(note.isPinned ? 'Unpin' : 'Pin to top'),
             onTap: () {
@@ -304,7 +298,7 @@ Future<void> showNoteActions(BuildContext context, WidgetRef ref, Note note) {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.edit_outlined),
+            leading: const Icon(CupertinoIcons.pencil),
             title: const Text('Open'),
             onTap: () {
               Navigator.pop(sheet);
@@ -312,7 +306,7 @@ Future<void> showNoteActions(BuildContext context, WidgetRef ref, Note note) {
             },
           ),
           ListTile(
-            leading: Icon(Icons.delete_outline, color: scheme.error),
+            leading: Icon(CupertinoIcons.trash, color: scheme.error),
             title: Text('Delete', style: TextStyle(color: scheme.error)),
             onTap: () async {
               Navigator.pop(sheet);

@@ -17,15 +17,62 @@ void main() {
     await app.shutDown(tester);
   });
 
-  testWidgets('signing in opens the app and greets by first name', (
+  testWidgets('a first sign-in goes through sign-up before the app', (
     tester,
   ) async {
     final app = TestApp(signedIn: false);
     await app.pump(tester);
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('olivia@example.com'), findsOneWidget);
+    expect(app.accounts.account, isNull, reason: 'not signed in yet');
+
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
     expect(find.text("What's up, Olivia!"), findsOneWidget);
     expect(app.accounts.account?.email, 'olivia@example.com');
+    await app.shutDown(tester);
+  });
+
+  testWidgets('sign-up can be left for another account', (tester) async {
+    final app = TestApp(signedIn: false);
+    await app.pump(tester);
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use a different account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(app.auth.signedOut, contains(AuthProvider.google));
+    await app.shutDown(tester);
+  });
+
+  testWidgets('a returning user goes straight in', (tester) async {
+    final app = TestApp(signedIn: false);
+    await app.pump(tester);
+    // First time: sign up, then sign out.
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu').first);
+    await tester.pumpAndSettle();
+    final out = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.text('Sign out'),
+    );
+    await tester.ensureVisible(out);
+    await tester.pumpAndSettle();
+    await tester.tap(out);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsNothing);
+    expect(find.text("What's up, Olivia!"), findsOneWidget);
     await app.shutDown(tester);
   });
 
@@ -39,19 +86,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sign-in was cancelled.'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
-    await app.shutDown(tester);
-  });
-
-  testWidgets('guest trial: offered on the login page, not remembered', (
-    tester,
-  ) async {
-    final app = TestApp(signedIn: false);
-    await app.pump(tester);
-    expect(find.text('Just looking around?'), findsOneWidget);
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
-    expect(find.text("What's up, Guest!"), findsOneWidget);
-    expect(app.accounts.account, isNull, reason: 'a guest is not saved');
     await app.shutDown(tester);
   });
 
@@ -87,27 +121,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
-    await app.shutDown(tester);
-  });
-
-  testWidgets('a guest leaves from the side bar without a prompt', (
-    tester,
-  ) async {
-    final app = TestApp(signedIn: false);
-    await app.pump(tester);
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Menu').first);
-    await tester.pumpAndSettle();
-    final item = find.descendant(
-      of: find.byType(Drawer),
-      matching: find.text('Sign in or sign up'),
-    );
-    await tester.ensureVisible(item);
-    await tester.pumpAndSettle();
-    await tester.tap(item);
-    await tester.pumpAndSettle();
-    expect(find.text('Continue with Google'), findsOneWidget);
     await app.shutDown(tester);
   });
 

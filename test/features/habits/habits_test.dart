@@ -127,7 +127,7 @@ void main() {
           source,
           MemorySafetyCopyStore(),
         ).exportJson();
-        expect(jsonDecode(json)['schemaVersion'], 3);
+        expect(jsonDecode(json)['schemaVersion'], 4);
         final svc = BackupService(target, MemorySafetyCopyStore());
         await svc.restore(svc.parse(json));
 
@@ -177,6 +177,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Today: 1 of 1 done'), findsOneWidget);
       expect(find.textContaining('1 day streak'), findsOneWidget);
+      await app.shutDown(tester);
+    });
+
+    testWidgets('a new habit gets a colour that fits its name', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Habits');
+      await tester.tap(find.byTooltip('New habit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Morning run');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final habits = (await tester.runAsync(
+        () => DriftHabitRepository(app.db).watchHabits().first,
+      ))!;
+      expect(habits.single.colorValue, 0xFFFF8A65, reason: 'running = energy');
+      await app.shutDown(tester);
+    });
+
+    testWidgets('an idea on the empty page pre-fills the new habit', (
+      tester,
+    ) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Habits');
+      await tester.tap(find.text('Read 10 pages'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Read 10 pages'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read 10 pages'), findsOneWidget); // the card
       await app.shutDown(tester);
     });
 

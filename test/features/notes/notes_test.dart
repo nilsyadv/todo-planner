@@ -68,7 +68,7 @@ void main() {
         final service = BackupService(db, MemorySafetyCopyStore());
         final json = await service.exportJson();
         final decoded = jsonDecode(json) as Map<String, dynamic>;
-        expect(decoded['schemaVersion'], 3);
+        expect(decoded['schemaVersion'], 4);
         expect((decoded['tables'] as Map)['notes'], hasLength(1));
 
         // Restore into an empty database.

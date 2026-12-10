@@ -174,14 +174,37 @@ class SocialAuthGateway implements AuthGateway {
       final a = await GoogleSignIn.instance.authenticate();
       // Birthday and gender need extra (read-only) permissions. Asking is
       // best effort: declining still signs the user in.
+      // One consent screen only: basic profile plus the app's hidden Drive
+      // folder (so backup works without asking again). Birthday and gender are
+      // not requested (extra, sensitive screens); the profile dialog has them.
       var info = const ProfileInfo();
+      const scopes = [
+        'https://www.googleapis.com/auth/userinfo.profile',
+        'https://www.googleapis.com/auth/drive.appdata',
+      ];
+      // Access is required, not best effort: Google refuses accounts that
+      // are not allowed for this app (for example not a test user while the
+      // consent screen is in Testing), and backup needs the Drive folder.
+      Map<String, String>? headers;
       try {
-        final headers = await a.authorizationClient.authorizationHeaders(const [
-          'https://www.googleapis.com/auth/userinfo.profile',
-          'https://www.googleapis.com/auth/user.birthday.read',
-          'https://www.googleapis.com/auth/user.gender.read',
-        ], promptIfNecessary: true);
-        if (headers != null) info = await fetchGoogleProfile(headers);
+        final client = a.authorizationClient;
+        headers =
+            await client.authorizationHeaders(scopes) ??
+            await client.authorizationHeaders(scopes, promptIfNecessary: true);
+      } catch (e) {
+        debugPrint('Google access was refused: $e');
+      }
+      if (headers == null) {
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+        throw const AuthException(
+          'Google did not allow this account to use the app. Pick an '
+          'account that is allowed, and accept the access request.',
+        );
+      }
+      try {
+        info = await fetchGoogleProfile(headers);
       } catch (e) {
         debugPrint('Google profile details not available: $e');
       }

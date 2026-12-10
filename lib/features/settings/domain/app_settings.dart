@@ -17,6 +17,7 @@ class AppThemeOption {
     this.font,
     this.tagline = '',
     this.iconId,
+    this.displayFont,
   });
 
   final String id;
@@ -37,47 +38,56 @@ class AppThemeOption {
   /// of another theme); null = its own icon, named by [id].
   final String? iconId;
 
+  /// Serif (or other) Google font for big headlines; null = the body font.
+  final String? displayFont;
+
   /// The id of the launcher icon alias for this theme.
   String get launcherIcon => iconId ?? id;
 }
 
-const defaultThemeId = 'teal';
+const defaultThemeId = 'paper';
 
-/// Order = order shown in the theme screen. All free.
+/// Order = order shown in the theme screen. All free. Every theme is built to
+/// be easy on the eyes: muted colours, no pure black or pure white, soft
+/// contrast and no neon.
 const appThemeOptions = <AppThemeOption>[
   AppThemeOption(
-    'jarvis',
-    'Jarvis',
-    Color(0xFF00E5FF),
-    WallpaperMotif.hud,
+    'paper',
+    'Paper',
+    Color(0xFF8C7A5B),
+    WallpaperMotif.calm,
+    displayFont: 'Instrument Serif',
+    tagline: 'Warm paper tones, like a printed page',
+  ),
+  AppThemeOption(
+    'sage',
+    'Sage',
+    Color(0xFF6F8F76),
+    WallpaperMotif.calm,
+    tagline: 'Soft green: the easiest colour on the eyes',
+  ),
+  AppThemeOption(
+    'mist',
+    'Mist',
+    Color(0xFF70859B),
+    WallpaperMotif.calm,
+    tagline: 'Quiet grey-blue, gentle all day',
+  ),
+  AppThemeOption(
+    'sand',
+    'Sand',
+    Color(0xFFB08968),
+    WallpaperMotif.calm,
+    tagline: 'Warm sand and clay, low glare',
+  ),
+  AppThemeOption(
+    'night',
+    'Night shift',
+    Color(0xFFC49A5E),
+    WallpaperMotif.calm,
     forceDark: true,
-    font: 'Orbitron',
-    tagline: 'AI console: neon HUD, glowing cards',
+    tagline: 'Always dark, warm amber: no blue light at night',
   ),
-  AppThemeOption('indigo', 'Indigo', Color(0xFF3F51B5), WallpaperMotif.mesh),
-  AppThemeOption('teal', 'Teal', Color(0xFF00897B), WallpaperMotif.waves),
-  AppThemeOption('rose', 'Rose', Color(0xFFD81B60), WallpaperMotif.aurora),
-  AppThemeOption('amber', 'Amber', Color(0xFFF9A825), WallpaperMotif.circles),
-  AppThemeOption(
-    'forest',
-    'Forest',
-    Color(0xFF2E7D32),
-    WallpaperMotif.diagonal,
-  ),
-  AppThemeOption('ocean', 'Ocean', Color(0xFF0277BD), WallpaperMotif.rings),
-  AppThemeOption('violet', 'Violet', Color(0xFF7B1FA2), WallpaperMotif.mesh),
-  AppThemeOption(
-    'sendcircle',
-    'Sendcircle',
-    Color(0xFF111111),
-    WallpaperMotif.plain,
-    font: 'Inter',
-    iconId: 'slate',
-    tagline: 'Clean white, black buttons, lime accent',
-  ),
-  AppThemeOption('slate', 'Slate', Color(0xFF546E7A), WallpaperMotif.dots),
-  AppThemeOption('sunset', 'Sunset', Color(0xFFE64A19), WallpaperMotif.aurora),
-  AppThemeOption('cocoa', 'Cocoa', Color(0xFF6D4C41), WallpaperMotif.waves),
 ];
 
 AppThemeOption themeById(String? id) => appThemeOptions.firstWhere(

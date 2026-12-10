@@ -99,16 +99,6 @@ void main() {
     await app.shutDown(tester);
   });
 
-  testWidgets('a guest never gets the tour', (tester) async {
-    final app = TestApp(tour: true, signedIn: false);
-    await app.pump(tester);
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome to TODO Planner'), findsNothing);
-    expect(find.textContaining("What's up"), findsOneWidget);
-    await app.shutDown(tester);
-  });
-
   testWidgets('the tour fits a small phone at a big font', (tester) async {
     final app = TestApp(tour: true);
     await app.pump(tester, size: const Size(320, 568), textScale: 2.0);

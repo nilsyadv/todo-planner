@@ -7,6 +7,7 @@ import '../theme/wallpaper.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/set_password_screen.dart';
+import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/backup/presentation/backup_screen.dart';
 import '../../features/clock/presentation/clock_screen.dart';
 import '../../features/about/presentation/about_screen.dart';
@@ -16,6 +17,7 @@ import '../../features/habits/presentation/habits_screen.dart';
 import '../../features/onboarding/presentation/tour_screen.dart';
 import '../../features/review/presentation/review_screen.dart';
 import '../../features/trash/presentation/trash_screen.dart';
+import '../../features/money/presentation/money_screen.dart';
 import '../../features/notes/presentation/note_editor_screen.dart';
 import '../../features/notes/presentation/notes_screen.dart';
 import '../../features/planner/presentation/planner_screen.dart';
@@ -58,6 +60,7 @@ GoRouter appRouter(Ref ref) {
   // Re-run the redirect whenever the signed-in account changes.
   final refresh = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (_, _) => refresh.value++);
+  ref.listen(pendingSignupProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -67,18 +70,30 @@ GoRouter appRouter(Ref ref) {
       final path = state.uri.path;
       if (path == '/ring') return null; // an alarm must always show
       final account = auth.value;
-      if (account == null) return path == '/login' ? null : '/login';
+      if (account == null) {
+        // The sign-up step is only for someone whose first sign-in is waiting.
+        if (path == '/signup') {
+          return ref.read(pendingSignupProvider) == null ? '/login' : null;
+        }
+        return path == '/login' ? null : '/login';
+      }
       // Logged in with a temporary password: a new one comes first.
       if (account.needsPasswordReset) {
         return path == '/set-password' ? null : '/set-password';
       }
-      return (path == '/login' || path == '/set-password') ? '/' : null;
+      return (path == '/login' || path == '/signup' || path == '/set-password')
+          ? '/'
+          : null;
     },
     routes: [
       GoRoute(
         path: '/set-password',
         pageBuilder: (context, state) =>
             _page(state, const SetPasswordScreen()),
+      ),
+      GoRoute(
+        path: '/signup',
+        pageBuilder: (context, state) => _page(state, const SignupScreen()),
       ),
       GoRoute(
         path: '/login',
@@ -188,6 +203,11 @@ GoRouter appRouter(Ref ref) {
         path: '/review',
         pageBuilder: (context, state) =>
             _page(state, const ReviewScreen(), form: true),
+      ),
+      GoRoute(
+        path: '/money',
+        pageBuilder: (context, state) =>
+            _page(state, const MoneyScreen(), form: true),
       ),
       GoRoute(
         path: '/habits',

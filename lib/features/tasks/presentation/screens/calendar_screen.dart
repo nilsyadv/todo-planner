@@ -1,11 +1,7 @@
-// Deliberate: table_calendar is built on flutter/material (see _MonthView).
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as fm show Material, MaterialType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../core/layout/responsive.dart';
 import '../../../../core/providers/clock_provider.dart';
@@ -14,6 +10,9 @@ import '../../domain/calendar.dart';
 import '../../../shell/presentation/home_shell.dart';
 import '../providers/calendar_providers.dart';
 import '../widgets/calendar_entry_tile.dart';
+import '../widgets/month_tiles.dart';
+import '../../../holidays/domain/holiday.dart';
+import '../../../holidays/presentation/holiday_providers.dart';
 
 class CalendarScreen extends ConsumerWidget {
   const CalendarScreen({super.key});
@@ -82,7 +81,7 @@ class _CalendarHeader extends StatelessWidget {
     final isDay = state.mode == CalendarViewMode.day;
     final title = isDay
         ? DateFormat.yMMMMEEEEd().format(day)
-        : DateFormat('MMM, y').format(day).toUpperCase();
+        : DateFormat('MMMM y').format(day);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
@@ -95,10 +94,11 @@ class _CalendarHeader extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.start,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-                letterSpacing: isDay ? 0 : 1,
-              ),
+              style:
+                  (isDay
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.headlineSmall)
+                      ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           IconButton(
@@ -188,106 +188,29 @@ class _GridView extends ConsumerWidget {
     final byDay = groupByDay(entries.value ?? const []);
     final selected = byDay[day] ?? const <DayEntry>[];
 
-    Widget dayCell(
-      DateTime d, {
-      bool isSelected = false,
-      bool isToday = false,
-      bool outside = false,
-    }) {
-      final stat = DayStat.of(dateOnly(d), byDay[dateOnly(d)] ?? const []);
-      final past = dateOnly(d).isBefore(today);
-      final Color text = isSelected
-          ? scheme.onPrimary
-          : outside
-          ? scheme.outline.withValues(alpha: 0.6)
-          : scheme.onSurface;
-      final dotColor = stat.allDone
-          ? scheme.primary
-          : past
-          ? scheme.error
-          : scheme.onSurfaceVariant;
-      // Circle and dot live in ONE pill so they always move together.
-      return Center(
-        child: Container(
-          width: 40,
-          height: 48,
-          padding: const EdgeInsets.only(top: 4),
-          decoration: BoxDecoration(
-            color: isSelected ? scheme.primary : null,
-            borderRadius: BorderRadius.circular(22),
-            border: isToday && !isSelected
-                ? Border.all(color: scheme.primary, width: 1.5)
-                : null,
-          ),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 28,
-                child: FittedBox(
-                  child: Text(
-                    '${d.day}',
-                    style: TextStyle(
-                      color: text,
-                      fontWeight: isSelected || isToday
-                          ? FontWeight.bold
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: stat.planned == 0
-                      ? Colors.transparent
-                      : (isSelected ? scheme.onPrimary : dotColor),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    // Public holidays, fetched from the internet; the grid also shows days of
+    // the neighbouring months, so near a year edge fetch that year too.
+    final years = {
+      day.year,
+      if (day.month == 1) day.year - 1,
+      if (day.month == 12) day.year + 1,
+    };
+    final holidays = holidaysByDay([
+      for (final y in years) ...?ref.watch(holidaysProvider(y)).value,
+    ]);
+    final dayHolidays = holidays[day] ?? const <Holiday>[];
 
-    final calendar =
-        // table_calendar's InkWells look for flutter/material's Material, which
-        // the material_ui Scaffold does not provide. Give them one.
-        fm.Material(
-          type: fm.MaterialType.transparency,
-          child: TableCalendar<DayEntry>(
-            firstDay: DateTime(2020),
-            lastDay: DateTime(2040, 12, 31),
-            focusedDay: day,
-            startingDayOfWeek: StartingDayOfWeek.sunday,
-            headerVisible: false,
-            rowHeight: 56,
-            daysOfWeekHeight: MediaQuery.textScalerOf(context).scale(16) + 12,
-            calendarFormat: weekOnly
-                ? CalendarFormat.week
-                : CalendarFormat.month,
-            availableCalendarFormats: const {
-              CalendarFormat.month: 'Month',
-              CalendarFormat.week: 'Week',
-            },
-            selectedDayPredicate: (d) => isSameDay(d, day),
-            eventLoader: (d) => byDay[dateOnly(d)] ?? const [],
-            onDaySelected: (selectedDay, _) =>
-                controller.selectDay(selectedDay),
-            onPageChanged: controller.selectDay,
-            calendarBuilders: CalendarBuilders<DayEntry>(
-              defaultBuilder: (_, d, _) => dayCell(d),
-              // Dots are part of the day cell; hide the plugin's own markers.
-              markerBuilder: (_, _, _) => const SizedBox.shrink(),
-              outsideBuilder: (_, d, _) => dayCell(d, outside: true),
-              todayBuilder: (_, d, _) => dayCell(d, isToday: true),
-              selectedBuilder: (_, d, _) =>
-                  dayCell(d, isSelected: true, isToday: isSameDay(d, today)),
-            ),
-          ),
-        );
+    final calendar = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: MonthTiles(
+        day: day,
+        today: today,
+        byDay: byDay,
+        holidays: holidays,
+        weekOnly: weekOnly,
+        onSelect: controller.selectDay,
+      ),
+    );
 
     final dayHeader = Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -319,6 +242,27 @@ class _GridView extends ConsumerWidget {
     final entriesWidget = selected.isEmpty
         ? const _NothingScheduled()
         : _EntryGrid(entries: selected);
+    final holidayNote = dayHolidays.isEmpty
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final h in dayHolidays)
+                  Chip(
+                    avatar: Icon(
+                      Icons.celebration_outlined,
+                      size: 18,
+                      color: holidayColor(context),
+                    ),
+                    label: Text(h.name),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          );
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -338,7 +282,7 @@ class _GridView extends ConsumerWidget {
                 flex: 6,
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 88),
-                  children: [dayHeader, entriesWidget],
+                  children: [dayHeader, holidayNote, entriesWidget],
                 ),
               ),
             ],
@@ -352,6 +296,7 @@ class _GridView extends ConsumerWidget {
             calendar,
             const SizedBox(height: 8),
             dayHeader,
+            holidayNote,
             entriesWidget,
           ],
         );

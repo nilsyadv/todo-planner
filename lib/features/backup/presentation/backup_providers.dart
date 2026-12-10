@@ -39,10 +39,13 @@ BackupFileGateway backupFileGateway(Ref ref) => FilePickerBackupFileGateway();
 @Riverpod(keepAlive: true)
 DriveGateway driveGateway(Ref ref) {
   // Backups go to the cloud of the account the user signed in with.
-  final provider = ref.watch(authControllerProvider).value?.provider;
-  return provider == AuthProvider.microsoft
-      ? OneDriveGateway()
-      : GoogleDriveGateway();
+  final account = ref.watch(authControllerProvider).value;
+  if (account?.provider == AuthProvider.microsoft) return OneDriveGateway();
+  // The Google account the person signed in with: never asks again.
+  return GoogleDriveGateway(
+    accountEmail: () =>
+        account?.provider == AuthProvider.google ? account?.email : null,
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -62,7 +65,8 @@ AutoBackupService autoBackupService(Ref ref) => AutoBackupService(
   store: ref.watch(autoBackupStoreProvider),
 );
 
-/// Keeps the 2-hour automatic backup going. Watched once at the app root.
+/// Backs up when the app is closed or sent to the background (if the
+/// setting is on). Watched once at the app root.
 @Riverpod(keepAlive: true)
 void autoBackupRunner(Ref ref) {
   final enabled =
@@ -70,22 +74,18 @@ void autoBackupRunner(Ref ref) {
   if (!enabled) return;
   final service = ref.watch(autoBackupServiceProvider);
 
-  void tick() => unawaited(
-    service.runIfDue().then((made) {
+  void leave() => unawaited(
+    service.backupNow().then((made) {
       if (made) ref.invalidate(lastAutoBackupProvider);
     }),
   );
 
-  // Soon after start, then every 15 minutes (the service only acts when 2
-  // hours have passed), and whenever the app comes back to the front.
-  final first = Timer(const Duration(seconds: 20), tick);
-  final timer = Timer.periodic(const Duration(minutes: 15), (_) => tick());
-  final lifecycle = AppLifecycleListener(onResume: tick);
-  ref.onDispose(() {
-    first.cancel();
-    timer.cancel();
-    lifecycle.dispose();
-  });
+  final lifecycle = AppLifecycleListener(
+    onHide: leave,
+    onPause: leave,
+    onDetach: leave,
+  );
+  ref.onDispose(lifecycle.dispose);
 }
 
 @riverpod

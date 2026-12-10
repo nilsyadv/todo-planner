@@ -210,14 +210,14 @@ void main() {
       await shutDown(tester);
     });
 
-    testWidgets('sign in, back up, then restore', (tester) async {
+    testWidgets('shows the email, backs up, then restores', (tester) async {
+      drive.email = 'me@example.com';
       await repo.createTask(const TaskDraft(title: 'Task A'));
       await openBackupScreen(tester);
 
-      expect(find.text('Connect Google Drive'), findsOneWidget);
-      await tapText(tester, 'Connect Google Drive');
+      expect(find.text('Connect Google Drive'), findsNothing);
       expect(find.text('me@example.com'), findsOneWidget);
-      expect(find.text('No backups yet'), findsOneWidget);
+      expect(find.textContaining('None yet'), findsOneWidget);
 
       await tapText(tester, 'Back up now');
       expect(find.text('Backed up to Google Drive.'), findsOneWidget);
@@ -229,9 +229,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3)); // popup closes itself
       await tester.pumpAndSettle();
       await tapText(tester, 'Restore from Google Drive');
-      expect(find.text('Restore from Google Drive'), findsWidgets);
-      await tester.tap(find.byType(SimpleDialogOption).first);
-      await tester.pumpAndSettle();
+      // One backup only: no list to choose from.
       expect(find.text('Replace all data?'), findsOneWidget);
       await tapText(tester, 'Replace');
 

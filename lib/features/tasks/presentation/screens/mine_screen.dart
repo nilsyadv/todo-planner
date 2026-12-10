@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/providers/clock_provider.dart';
+import '../../../../core/theme/harmonize.dart';
 import '../../../../core/widgets/fade_slide_in.dart';
 import '../../domain/calendar.dart';
 import '../../domain/progress.dart';
@@ -72,7 +73,7 @@ class _Content extends StatelessWidget {
             _TodayCard(stat: stats.today),
             _StreakCard(current: stats.currentStreak, best: stats.bestStreak),
             _WeekCard(stats: stats, today: today),
-            _RecentCard(stats: stats),
+            _RecentCard(stats: stats, today: today),
           ],
         ),
       ],
@@ -387,7 +388,6 @@ class _SegmentBar extends StatelessWidget {
   /// Draw a plain grey track when there is nothing at all.
   final bool emptyTrack;
 
-  static const doneColor = Color(0xFF2DA44E); // GitHub green
   static const gap = 2.0;
 
   @override
@@ -417,7 +417,7 @@ class _SegmentBar extends StatelessWidget {
                 child: Container(
                   margin: EdgeInsets.only(right: open > 0 ? gap / 2 : 0),
                   decoration: BoxDecoration(
-                    color: doneColor,
+                    color: harmonize(const Color(0xFF2DA44E), scheme),
                     borderRadius: BorderRadius.horizontal(
                       left: radius.topLeft,
                       right: open > 0 ? Radius.zero : radius.topRight,
@@ -464,7 +464,12 @@ class _BarLegend extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _Swatch(color: _SegmentBar.doneColor),
+            _Swatch(
+              color: harmonize(
+                const Color(0xFF2DA44E),
+                Theme.of(context).colorScheme,
+              ),
+            ),
             const SizedBox(width: 4),
             Text('$done done', style: style),
           ],
@@ -485,30 +490,128 @@ class _BarLegend extends StatelessWidget {
 // ---------------------------------------------------------------- recent
 
 class _RecentCard extends StatelessWidget {
-  const _RecentCard({required this.stats});
+  const _RecentCard({required this.stats, required this.today});
 
   final ProgressStats stats;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final d = overallDetails(stats, today);
+    final diff = d.doneThisMonth - d.doneLastMonth;
+    final rows = <(IconData, String, String)>[
+      (
+        Icons.donut_large_outlined,
+        'Past-year completion',
+        d.yearRate == null
+            ? '–'
+            : '${_percent(d.yearRate)} (${d.yearDone} of ${d.yearPlanned})',
+      ),
+      (
+        Icons.event_available_outlined,
+        'Active days',
+        '${d.activeDays} of ${d.daysInWindow}',
+      ),
+      (
+        Icons.verified_outlined,
+        'Perfect days',
+        d.perfectDays == 0 ? '–' : '${d.perfectDays} (all done)',
+      ),
+      (
+        Icons.emoji_events_outlined,
+        'Best day',
+        d.bestDay == null
+            ? '–'
+            : '${d.bestDayDone} ${d.bestDayDone == 1 ? 'task' : 'tasks'} · '
+                  '${DateFormat.MMMEd().format(d.bestDay!)}',
+      ),
+      (
+        Icons.bolt_outlined,
+        'Average on active days',
+        d.averagePerActiveDay == null
+            ? '–'
+            : '${d.averagePerActiveDay!.toStringAsFixed(1)} tasks',
+      ),
+      (
+        Icons.calendar_view_week_outlined,
+        'Most productive weekday',
+        d.busiestWeekday == null
+            ? '–'
+            : DateFormat.EEEE().format(
+                DateTime(2024, 1, d.busiestWeekday!), // 2024-01-01 is a Monday
+              ),
+      ),
+      (
+        Icons.compare_arrows,
+        'This month vs last',
+        '${d.doneThisMonth} vs ${d.doneLastMonth}'
+            '${diff == 0 ? '' : ' (${diff > 0 ? '+' : ''}$diff)'}',
+      ),
+    ];
     return _CardShell(
       title: 'Overall',
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _BigStat(
-              value: _percent(stats.rate30),
-              label: stats.planned30 == 0
-                  ? 'Completion, last 30 days'
-                  : 'Last 30 days (${stats.done30} of ${stats.planned30})',
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _BigStat(
+                  value: _percent(stats.rate30),
+                  label: stats.planned30 == 0
+                      ? 'Completion, last 30 days'
+                      : 'Last 30 days (${stats.done30} of ${stats.planned30})',
+                ),
+              ),
+              Expanded(
+                child: _BigStat(
+                  value: '${stats.completedInWindow}',
+                  label: 'Completed, past year',
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: _BigStat(
-              value: '${stats.completedInWindow}',
-              label: 'Completed, past year',
+          const SizedBox(height: 14),
+          const Divider(height: 1),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                children: [
+                  Icon(
+                    r.$1,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      r.$2,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 6,
+                    child: Text(
+                      r.$3,
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -528,16 +631,11 @@ class _HeatmapCard extends StatelessWidget {
 
   static const gap = 3.0;
 
-  static Color level(int n, Brightness b) {
-    if (n <= 0) {
-      return b == Brightness.dark
-          ? const Color(0xFF1B1F27)
-          : const Color(0xFFEBEDF0);
-    }
-    if (n == 1) return const Color(0xFF0E4429);
-    if (n == 2) return const Color(0xFF26A641);
-    if (n <= 4) return const Color(0xFF39D353);
-    return const Color(0xFF7BE48F);
+  /// Darker/stronger = more tasks done, in the theme's own accent.
+  static Color level(int n, ColorScheme scheme) {
+    if (n <= 0) return scheme.onSurface.withValues(alpha: 0.08);
+    final a = n == 1 ? 0.32 : (n == 2 ? 0.55 : (n <= 4 ? 0.78 : 1.0));
+    return scheme.primary.withValues(alpha: a);
   }
 
   @override
@@ -665,7 +763,7 @@ class _HeatmapCard extends StatelessWidget {
                       width: 12,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: level(n, brightness),
+                        color: level(n, Theme.of(context).colorScheme),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -698,7 +796,7 @@ class _HeatmapCard extends StatelessWidget {
           width: cell,
           height: cell,
           decoration: BoxDecoration(
-            color: s == null ? Colors.transparent : level(s.done, brightness),
+            color: s == null ? Colors.transparent : level(s.done, scheme),
             borderRadius: BorderRadius.circular(3),
             border: s != null && s.day == today
                 ? Border.all(color: scheme.primary, width: 1.2)

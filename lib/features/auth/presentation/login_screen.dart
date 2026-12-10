@@ -1,18 +1,22 @@
-import 'package:flutter/services.dart';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/fade_slide_in.dart';
-import '../data/auth_gateway.dart' show microsoftClientId;
-import '../data/email_auth.dart';
+import '../../../core/widgets/pressable.dart';
+
+import '../data/saved_login.dart' show deviceLockProvider;
 import '../domain/account.dart';
 import 'auth_providers.dart';
-import 'saved_login_providers.dart';
-import 'forgot_password_dialog.dart';
 
-/// First screen. Log in or sign up with an email and password (always works),
-/// or continue with a Google account. A guest trial needs nothing. Wide
-/// screens get a brand panel next to the form.
+/// First screen: the app icon and one Google button. Someone who signed in
+/// here before also gets a quick unlock (fingerprint, face or screen lock).
+/// A first sign-in goes to the sign-up step, a returning one goes straight in.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -21,111 +25,42 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  bool _signUp = false;
-  bool _showPassword = false;
-  AuthProvider? _busy; // a social provider
-  bool _emailBusy = false;
+  bool _busy = false;
   String? _error;
-  String? _errorCode;
 
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _confirm = TextEditingController();
-
-  @override
-  void dispose() {
-    for (final c in [_name, _email, _password, _confirm]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _mode(bool signUp) => setState(() {
-    _signUp = signUp;
-    _error = null;
-    _errorCode = null;
-  });
-
-  Future<void> _social(AuthProvider p) async {
+  Future<void> _google() async {
+    if (_busy) return;
     setState(() {
-      _busy = p;
+      _busy = true;
       _error = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).signIn(p);
+      final outcome = await ref
+          .read(authControllerProvider.notifier)
+          .signIn(AuthProvider.google);
+      if (outcome == SignInOutcome.needsSignup && mounted) {
+        context.go('/signup');
+      }
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = 'Sign-in failed: $e');
     } finally {
-      if (mounted) setState(() => _busy = null);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _submitEmail() async {
-    if (_emailBusy) return;
+  Future<void> _quick() async {
+    if (_busy) return;
     setState(() {
+      _busy = true;
       _error = null;
-      _errorCode = null;
-    });
-    if (_signUp && _password.text != _confirm.text) {
-      setState(() => _error = 'The two passwords are not the same.');
-      return;
-    }
-    setState(() => _emailBusy = true);
-    final auth = ref.read(authControllerProvider.notifier);
-    // Captured now: this screen is gone as soon as the login succeeds.
-    final offers = ref.read(saveOfferProvider.notifier);
-    final emailText = _email.text;
-    final passwordText = _password.text;
-    try {
-      if (_signUp) {
-        await auth.signUpWithEmail(
-          name: _name.text,
-          email: _email.text,
-          password: _password.text,
-        );
-      } else {
-        await auth.logInWithEmail(email: _email.text, password: _password.text);
-      }
-      TextInput.finishAutofillContext();
-      // Offer to keep this login on the device (asked on the home page).
-      final account = ref.read(authControllerProvider).value;
-      if (account != null && !account.needsPasswordReset) {
-        await offers.offer(emailText, passwordText);
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-          _errorCode = e.code;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Something went wrong: $e');
-    } finally {
-      if (mounted) setState(() => _emailBusy = false);
-    }
-  }
-
-  void _forgot() => showForgotPasswordDialog(context, _email.text);
-
-  Future<void> _unlock() async {
-    if (_emailBusy) return;
-    setState(() {
-      _emailBusy = true;
-      _error = null;
-      _errorCode = null;
     });
     try {
-      await ref.read(savedLoginProvider.notifier).unlockAndLogIn();
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Something went wrong: $e');
+      final ok = await ref.read(authControllerProvider.notifier).quickLogin();
+      if (!ok && mounted) setState(() => _error = 'Unlock was cancelled.');
     } finally {
-      if (mounted) setState(() => _emailBusy = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -133,756 +68,763 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final loading = ref.watch(authControllerProvider).isLoading;
     // Reading the saved account takes a moment: no form flashes by.
-    if (loading && _busy == null && !_emailBusy) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (loading && !_busy) {
+      return const Scaffold(
+        backgroundColor: LoginColors.deep,
+        body: Center(child: CircularProgressIndicator(color: LoginColors.sand)),
+      );
     }
-
+    final last = ref.watch(lastAccountProvider).value;
+    final lockOk = ref.watch(_lockAvailableProvider).value ?? false;
+    final card = _SignInCard(
+      busy: _busy,
+      error: _error,
+      onGoogle: _google,
+      last: lockOk ? last : null,
+      onQuick: _quick,
+      onNotYou: () async {
+        await ref.read(authControllerProvider.notifier).forgetLast();
+        ref.invalidate(lastAccountProvider);
+      },
+    );
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, box) {
-          final wide = box.maxWidth >= 860;
-          final form = _FormCard(
-            signUp: _signUp,
-            showPassword: _showPassword,
-            busy: _busy != null || _emailBusy,
-            emailBusy: _emailBusy,
-            socialBusy: _busy,
-            error: _error,
-            offerSignUp: _errorCode == AuthException.noAccount,
-            onSwitchToSignUp: () => _mode(true),
-            name: _name,
-            email: _email,
-            password: _password,
-            confirm: _confirm,
-            onMode: _mode,
-            onTogglePassword: () =>
-                setState(() => _showPassword = !_showPassword),
-            onSubmit: _submitEmail,
-            onForgot: _forgot,
-            savedEmail: ref.watch(savedLoginProvider).value,
-            onUnlock: _unlock,
-            onForgetSaved: () => ref.read(savedLoginProvider.notifier).remove(),
-            onGoogle: () => _social(AuthProvider.google),
-            onMicrosoft: microsoftClientId.isEmpty
-                ? null
-                : () => _social(AuthProvider.microsoft),
-            onGuest: ref.read(authControllerProvider.notifier).continueAsGuest,
-          );
-          if (!wide) {
-            return SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const _Brand(compact: true),
-                        const SizedBox(height: 20),
-                        FadeSlideIn(child: form),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-          return Row(
-            children: [
-              const Expanded(flex: 5, child: _BrandPanel()),
-              Expanded(
-                flex: 6,
-                child: SafeArea(
+      backgroundColor: LoginColors.deep,
+      body: LoginBackdrop(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= 860;
+            Widget scroll(Widget child, double maxWidth, double pad) =>
+                SafeArea(
                   child: Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(32),
+                      padding: EdgeInsets.all(pad),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: FadeSlideIn(child: form),
+                        constraints: BoxConstraints(maxWidth: maxWidth),
+                        child: child,
                       ),
                     ),
                   ),
+                );
+            if (!wide) {
+              return scroll(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const DialHero(),
+                    const SizedBox(height: 8),
+                    const _Title(),
+                    const SizedBox(height: 28),
+                    FadeSlideIn(child: card),
+                    const SizedBox(height: 28),
+                    const _FeatureList(),
+                  ],
                 ),
-              ),
-            ],
-          );
-        },
+                400,
+                24,
+              );
+            }
+            return Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: scroll(
+                    const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        DialHero(size: 340),
+                        SizedBox(height: 8),
+                        _Title(),
+                      ],
+                    ),
+                    420,
+                    32,
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: scroll(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FadeSlideIn(child: card),
+                        const SizedBox(height: 32),
+                        const _FeatureList(),
+                      ],
+                    ),
+                    420,
+                    32,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-/// Logo, name and one line about the app.
-class _Brand extends StatelessWidget {
-  const _Brand({this.compact = false});
+final _lockAvailableProvider = FutureProvider<bool>(
+  (ref) => ref.read(deviceLockProvider).isAvailable(),
+);
 
-  final bool compact;
+/// The login page is always the same warm dark, whatever theme the app uses:
+/// it matches the app icon.
+class LoginColors {
+  static const deep = Color(0xFF1B1511);
+  static const brown = Color(0xFF3A2D23);
+  static const sand = Color(0xFFE8C99A);
+  static const gold = Color(0xFFC49A5E);
+  static const cream = Color(0xFFF6EBD9);
+  static const muted = Color(0xFFB9A892);
+}
+
+/// Warm gradient with a soft glow behind the dial.
+class LoginBackdrop extends StatelessWidget {
+  const LoginBackdrop({super.key, required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(compact ? 22 : 28),
-            boxShadow: [
-              BoxShadow(
-                color: theme.colorScheme.primary.withValues(alpha: 0.35),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(compact ? 22 : 28),
-            child: Image.asset(
-              'assets/icon/icon.png',
-              width: compact ? 72 : 96,
-              height: compact ? 72 : 96,
-              semanticLabel: 'TODO Planner logo',
-            ),
-          ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF4A3A2E), LoginColors.brown, LoginColors.deep],
+          stops: [0, 0.35, 1],
         ),
-        const SizedBox(height: 14),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         Text(
           'TODO Planner',
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(
+          style: t.headlineMedium?.copyWith(
+            color: LoginColors.cream,
             fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           'Plan your day. Keep your focus.',
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: t.bodyMedium?.copyWith(color: LoginColors.muted),
         ),
       ],
     );
   }
 }
 
-/// Wide screens: a colored panel that says what the app does.
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
+/// The app icon inside a day dial: 60 ticks, a progress arc that fills in,
+/// and three small task markers orbiting slowly (a tiny clock of your day).
+class DialHero extends StatefulWidget {
+  const DialHero({super.key, this.size = 270});
+
+  final double size;
+
+  @override
+  State<DialHero> createState() => _DialHeroState();
+}
+
+class _DialHeroState extends State<DialHero>
+    with SingleTickerProviderStateMixin {
+  // One slow run (not an endless loop), so tests can settle.
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 120),
+  )..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    const features = [
-      (Icons.alarm, 'Alarms that really ring', 'Not a quiet notification.'),
-      (
-        Icons.calendar_month,
-        'Calendar, tasks and notes',
-        'Repeats, subtasks, reminders.',
-      ),
-      (
-        Icons.self_improvement,
-        'Focus clock with music',
-        'Study, gym or meditation.',
-      ),
-      (Icons.backup_outlined, 'Backed up for you', 'Every 2 hours to Drive.'),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.primary.withValues(alpha: 0.85),
-            scheme.tertiary.withValues(alpha: 0.75),
-          ],
+    final width = MediaQuery.sizeOf(context).width;
+    final size = math.min(widget.size, width - 48);
+    final icon = size * 0.40;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1600),
+          curve: Curves.easeOutCubic,
+          builder: (context, fill, _) => AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => CustomPaint(
+              painter: _DialPainter(fill: fill, orbit: _c.value * 120),
+              child: Center(
+                child: Transform.scale(
+                  scale: 0.8 + 0.2 * fill,
+                  child: Opacity(
+                    opacity: fill,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(icon * 0.23),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LoginColors.gold.withValues(alpha: 0.45),
+                            blurRadius: 36,
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(icon * 0.23),
+                        child: Image.asset(
+                          'assets/icon/icon.png',
+                          width: icon,
+                          height: icon,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(48),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: Image.asset(
-                      'assets/icon/icon.png',
-                      width: 88,
-                      height: 88,
-                      semanticLabel: 'TODO Planner logo',
-                    ),
+    );
+  }
+}
+
+class _DialPainter extends CustomPainter {
+  _DialPainter({required this.fill, required this.orbit});
+
+  /// 0..1 entrance.
+  final double fill;
+
+  /// Seconds into the slow orbit.
+  final double orbit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 6;
+
+    // Glow.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            LoginColors.gold.withValues(alpha: 0.26 * fill),
+            LoginColors.gold.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+
+    // 60 ticks, every fifth longer. They light up as the arc passes them.
+    final shown = (60 * fill).round();
+    for (var i = 0; i < 60; i++) {
+      final a = -math.pi / 2 + i * math.pi / 30;
+      final big = i % 5 == 0;
+      final len = big ? 12.0 : 6.0;
+      final lit = i < shown && i < 43;
+      canvas.drawLine(
+        c + Offset(math.cos(a), math.sin(a)) * (r - len),
+        c + Offset(math.cos(a), math.sin(a)) * r,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = big ? 2.4 : 1.4
+          ..color = (lit ? LoginColors.sand : LoginColors.cream).withValues(
+            alpha: lit ? (big ? 0.95 : 0.6) : 0.16,
+          ),
+      );
+    }
+
+    // Progress arc (about 72% of a day), growing in.
+    final arcR = r - 26;
+    final sweep = 2 * math.pi * 0.72 * fill;
+    final rect = Rect.fromCircle(center: c, radius: arcR);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = LoginColors.cream.withValues(alpha: 0.07),
+    );
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5
+        ..shader = SweepGradient(
+          startAngle: -math.pi / 2,
+          endAngle: -math.pi / 2 + 2 * math.pi * 0.72,
+          colors: const [LoginColors.gold, LoginColors.sand],
+          transform: const GradientRotation(0),
+        ).createShader(rect),
+    );
+    // The bright "now" dot at the arc's head.
+    final head = -math.pi / 2 + sweep;
+    final headPos = c + Offset(math.cos(head), math.sin(head)) * arcR;
+    canvas.drawCircle(
+      headPos,
+      9,
+      Paint()..color = LoginColors.sand.withValues(alpha: 0.30 * fill),
+    );
+    canvas.drawCircle(headPos, 4.5, Paint()..color = LoginColors.cream);
+
+    // Three task markers orbiting at different speeds.
+    const orbits = [
+      (0.62, 0.012, 0.0),
+      (0.74, -0.008, 2.1),
+      (0.54, 0.018, 4.2),
+    ];
+    for (final (k, speed, phase) in orbits) {
+      final a = phase + orbit * speed * 2 * math.pi;
+      final p = c + Offset(math.cos(a), math.sin(a)) * (arcR * k);
+      canvas.drawCircle(
+        p,
+        3,
+        Paint()..color = LoginColors.sand.withValues(alpha: 0.7 * fill),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DialPainter old) =>
+      old.fill != fill || old.orbit != orbit;
+}
+
+class _FeatureList extends StatelessWidget {
+  const _FeatureList();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget point(IconData icon, String title, String sub) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: LoginColors.sand.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: LoginColors.sand.withValues(alpha: 0.18),
+              ),
+            ),
+            child: Icon(icon, color: LoginColors.sand, size: 21),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: t.titleSmall?.copyWith(
+                    color: LoginColors.cream,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'TODO Planner',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      color: scheme.onPrimary,
-                      fontWeight: FontWeight.w800,
+                ),
+                Text(
+                  sub,
+                  style: t.bodySmall?.copyWith(color: LoginColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        point(
+          CupertinoIcons.alarm,
+          'Alarms that really ring',
+          'Not a quiet notification.',
+        ),
+        point(
+          CupertinoIcons.calendar,
+          'Calendar, tasks and notes',
+          'Repeats, subtasks, reminders.',
+        ),
+        point(
+          CupertinoIcons.flame,
+          'Habits and focus',
+          'Streaks, a calm focus clock.',
+        ),
+        point(
+          CupertinoIcons.cloud_upload,
+          'Backed up for you',
+          'Saved to your own Google Drive.',
+        ),
+      ],
+    );
+  }
+}
+
+class _SignInCard extends StatelessWidget {
+  const _SignInCard({
+    required this.busy,
+    required this.error,
+    required this.onGoogle,
+    required this.last,
+    required this.onQuick,
+    required this.onNotYou,
+  });
+
+  final bool busy;
+  final String? error;
+  final VoidCallback onGoogle;
+  final Account? last;
+  final VoidCallback onQuick;
+  final VoidCallback onNotYou;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final person = last;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (person != null) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            decoration: BoxDecoration(
+              color: LoginColors.cream.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: LoginColors.cream.withValues(alpha: 0.14),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [LoginColors.sand, LoginColors.gold],
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 24,
+                        backgroundColor: LoginColors.brown,
+                        foregroundImage: _photo(person),
+                        child: Text(
+                          (person.name.isNotEmpty ? person.name : person.email)
+                              .characters
+                              .first
+                              .toUpperCase(),
+                          style: const TextStyle(
+                            color: LoginColors.sand,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Plan your day. Keep your focus.',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: scheme.onPrimary.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  for (final f in features)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 18),
-                      child: Row(
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: scheme.onPrimary.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(14),
+                          Text(
+                            person.name.isNotEmpty
+                                ? 'Welcome back, ${person.firstName}'
+                                : 'Welcome back',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleMedium?.copyWith(
+                              color: LoginColors.cream,
+                              fontWeight: FontWeight.w800,
                             ),
-                            child: Icon(f.$1, color: scheme.onPrimary),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  f.$2,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        color: scheme.onPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                                Text(
-                                  f.$3,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: scheme.onPrimary.withValues(
-                                          alpha: 0.8,
-                                        ),
-                                      ),
-                                ),
-                              ],
+                          Text(
+                            person.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall?.copyWith(
+                              color: LoginColors.muted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FormCard extends StatelessWidget {
-  const _FormCard({
-    required this.signUp,
-    required this.showPassword,
-    required this.busy,
-    required this.emailBusy,
-    required this.socialBusy,
-    required this.error,
-    required this.offerSignUp,
-    required this.onSwitchToSignUp,
-    required this.name,
-    required this.email,
-    required this.password,
-    required this.confirm,
-    required this.onMode,
-    required this.onTogglePassword,
-    required this.onSubmit,
-    required this.onForgot,
-    required this.savedEmail,
-    required this.onUnlock,
-    required this.onForgetSaved,
-    required this.onGoogle,
-    required this.onMicrosoft,
-    required this.onGuest,
-  });
-
-  final bool signUp;
-  final bool showPassword;
-  final bool busy;
-  final bool emailBusy;
-  final AuthProvider? socialBusy;
-  final String? error;
-  final bool offerSignUp;
-  final VoidCallback onSwitchToSignUp;
-  final TextEditingController name;
-  final TextEditingController email;
-  final TextEditingController password;
-  final TextEditingController confirm;
-  final ValueChanged<bool> onMode;
-  final VoidCallback onTogglePassword;
-  final VoidCallback onSubmit;
-  final VoidCallback onForgot;
-  final String? savedEmail;
-  final VoidCallback onUnlock;
-  final VoidCallback onForgetSaved;
-  final VoidCallback onGoogle;
-  final VoidCallback? onMicrosoft;
-  final VoidCallback onGuest;
-
-  InputDecoration _field(
-    BuildContext context,
-    String label,
-    IconData icon, {
-    Widget? suffix,
-    String? helper,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return InputDecoration(
-      labelText: label,
-      helperText: helper,
-      prefixIcon: Icon(icon),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: scheme.onSurface.withValues(alpha: 0.06),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.primary, width: 1.6),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: AutofillGroup(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                signUp ? 'Create your account' : 'Welcome back',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                signUp
-                    ? 'Free, and it takes a minute.'
-                    : 'Log in to see your day.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              if (!signUp && savedEmail != null) ...[
-                const SizedBox(height: 18),
-                _SavedLoginCard(
-                  email: savedEmail!,
+                const SizedBox(height: 14),
+                _PillButton(
+                  label: 'Unlock with fingerprint or face',
+                  leading: const Icon(
+                    Icons.fingerprint,
+                    size: 28,
+                    color: LoginColors.deep,
+                  ),
+                  style: _PillStyle.gold,
                   busy: busy,
-                  onUnlock: onUnlock,
-                  onForget: onForgetSaved,
+                  onTap: onQuick,
+                ),
+                TextButton(
+                  onPressed: busy ? null : onNotYou,
+                  style: TextButton.styleFrom(
+                    foregroundColor: LoginColors.sand,
+                  ),
+                  child: const Text('Not you? Use another account'),
                 ),
               ],
-              const SizedBox(height: 18),
-              _ModeSwitch(signUp: signUp, onChanged: onMode),
-              const SizedBox(height: 18),
-              if (signUp) ...[
-                TextField(
-                  controller: name,
-                  textCapitalization: TextCapitalization.words,
-                  autofillHints: const [AutofillHints.name],
-                  textInputAction: TextInputAction.next,
-                  decoration: _field(
-                    context,
-                    'Your name',
-                    Icons.person_outline,
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                decoration: _field(context, 'Email', Icons.mail_outline),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: password,
-                obscureText: !showPassword,
-                autofillHints: [
-                  signUp ? AutofillHints.newPassword : AutofillHints.password,
-                ],
-                textInputAction: signUp
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-                onSubmitted: signUp ? null : (_) => onSubmit(),
-                decoration: _field(
-                  context,
-                  'Password',
-                  Icons.lock_outline,
-                  helper: signUp
-                      ? 'At least ${EmailAuthService.minPasswordLength} '
-                            'characters'
-                      : null,
-                  suffix: IconButton(
-                    tooltip: showPassword ? 'Hide password' : 'Show password',
-                    icon: Icon(
-                      showPassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                    ),
-                    onPressed: onTogglePassword,
-                  ),
-                ),
-              ),
-              if (signUp) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: confirm,
-                  obscureText: !showPassword,
-                  autofillHints: const [AutofillHints.newPassword],
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => onSubmit(),
-                  decoration: _field(
-                    context,
-                    'Confirm password',
-                    Icons.lock_outline,
-                  ),
-                ),
-              ],
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                child: error == null
-                    ? const SizedBox(width: double.infinity)
-                    : Container(
-                        margin: const EdgeInsets.only(top: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: scheme.error.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.error_outline,
-                                size: 18,
-                                color: scheme.error,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  error!,
-                                  style: TextStyle(color: scheme.error),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
-              if (offerSignUp)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.tonalIcon(
-                    onPressed: onSwitchToSignUp,
-                    icon: const Icon(Icons.person_add_alt),
-                    label: const Text('Create an account with this email'),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: busy ? null : onSubmit,
-                child: emailBusy
-                    ? const _Spinner()
-                    : Text(signUp ? 'Create account' : 'Log in'),
-              ),
-              if (!signUp)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onForgot,
-                    child: const Text('Forgot password?'),
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Your account stays on this device, protected by your '
-                    'password.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'or',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: busy ? null : onGoogle,
-                icon: socialBusy == AuthProvider.google
-                    ? const _Spinner()
-                    : const Icon(Icons.g_mobiledata, size: 28),
-                label: Text(
-                  signUp ? 'Sign up with Google' : 'Continue with Google',
-                ),
-              ),
-              if (onMicrosoft != null) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: busy ? null : onMicrosoft,
-                  icon: socialBusy == AuthProvider.microsoft
-                      ? const _Spinner()
-                      : const Icon(Icons.window),
-                  label: const Text('Continue with Microsoft'),
-                ),
-              ],
-              const SizedBox(height: 14),
-              _GuestCard(busy: busy, onTap: onGuest),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Log in | Sign up" as one rounded switch with a sliding highlight.
-/// "Log in with fingerprint / screen lock" for the login kept on this device.
-class _SavedLoginCard extends StatelessWidget {
-  const _SavedLoginCard({
-    required this.email,
-    required this.busy,
-    required this.onUnlock,
-    required this.onForget,
-  });
-
-  final String email;
-  final bool busy;
-  final VoidCallback onUnlock;
-  final VoidCallback onForget;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.icon(
-            onPressed: busy ? null : onUnlock,
-            icon: const Icon(Icons.fingerprint),
-            label: const Text(
-              'Unlock with fingerprint or screen lock',
-              textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Saved login: $email',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          TextButton(
-            onPressed: busy ? null : onForget,
-            child: const Text('Forget this saved login'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.signUp, required this.onChanged});
-
-  final bool signUp;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget tab(String label, bool value) {
-      final on = signUp == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => onChanged(value),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: on ? scheme.onPrimary : scheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: signUp ? Alignment.centerRight : Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-          Row(children: [tab('Log in', false), tab('Sign up', true)]),
-        ],
-      ),
-    );
-  }
-}
-
-class _Spinner extends StatelessWidget {
-  const _Spinner();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    width: 18,
-    height: 18,
-    child: CircularProgressIndicator(strokeWidth: 2),
-  );
-}
-
-/// The trial path: no account, everything stays on this device.
-class _GuestCard extends StatelessWidget {
-  const _GuestCard({required this.busy, required this.onTap});
-
-  final bool busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+          const SizedBox(height: 16),
           Row(
             children: [
-              Icon(Icons.explore_outlined, color: scheme.primary),
-              const SizedBox(width: 10),
               Expanded(
+                child: Divider(
+                  color: LoginColors.cream.withValues(alpha: 0.15),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'Just looking around?',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  'or',
+                  style: t.bodySmall?.copyWith(color: LoginColors.muted),
+                ),
+              ),
+              Expanded(
+                child: Divider(
+                  color: LoginColors.cream.withValues(alpha: 0.15),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Try it as a guest. Your tasks stay on this device, and you can '
-            'sign up later to back them up.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+          const SizedBox(height: 16),
+        ],
+        _PillButton(
+          label: 'Continue with Google',
+          leading: const _GoogleG(),
+          style: person == null ? _PillStyle.cream : _PillStyle.glass,
+          busy: busy && person == null,
+          onTap: onGoogle,
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE57373).withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              error!,
+              textAlign: TextAlign.center,
+              style: t.bodySmall?.copyWith(color: const Color(0xFFFFB4AB)),
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton.tonal(
-            onPressed: busy ? null : onTap,
-            child: const Text('Continue as guest'),
-          ),
         ],
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              CupertinoIcons.lock_shield,
+              size: 14,
+              color: LoginColors.muted,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Your tasks stay on your device.',
+                textAlign: TextAlign.center,
+                style: t.bodySmall?.copyWith(color: LoginColors.muted),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  ImageProvider? _photo(Account a) {
+    final path = a.photoPath;
+    if (path == null || kIsWeb) return null;
+    final f = File(path);
+    return f.existsSync() ? FileImage(f) : null;
+  }
+}
+
+enum _PillStyle { gold, cream, glass }
+
+/// A full-width pill: gold (unlock), cream (main sign-in) or glass outline.
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.label,
+    required this.leading,
+    required this.onTap,
+    this.style = _PillStyle.glass,
+    this.busy = false,
+  });
+
+  final String label;
+  final Widget leading;
+  final VoidCallback? onTap;
+  final _PillStyle style;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final filled = style != _PillStyle.glass;
+    final fg = filled ? LoginColors.deep : LoginColors.cream;
+    final glow = style == _PillStyle.gold ? LoginColors.gold : LoginColors.sand;
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: label,
+      child: Pressable(
+        scale: 0.98,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: StadiumBorder(
+              side: filled
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: LoginColors.cream.withValues(alpha: 0.28),
+                    ),
+            ),
+            gradient: switch (style) {
+              _PillStyle.gold => const LinearGradient(
+                colors: [LoginColors.sand, LoginColors.gold],
+              ),
+              _PillStyle.cream => const LinearGradient(
+                colors: [Color(0xFFFFFBF3), LoginColors.cream],
+              ),
+              _PillStyle.glass => null,
+            },
+            color: filled ? null : LoginColors.cream.withValues(alpha: 0.06),
+            shadows: filled
+                ? [
+                    BoxShadow(
+                      color: glow.withValues(alpha: 0.32),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: busy ? null : onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: Center(child: leading),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleSmall?.copyWith(
+                              color: fg,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        if (busy)
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: fg,
+                            ),
+                          )
+                        else
+                          Icon(
+                            CupertinoIcons.chevron_right,
+                            size: 16,
+                            color: fg.withValues(alpha: 0.6),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The multi-colour Google "G".
+class _GoogleG extends StatelessWidget {
+  const _GoogleG();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [
+          Color(0xFFEA4335),
+          Color(0xFFFBBC05),
+          Color(0xFF34A853),
+          Color(0xFF4285F4),
+        ],
+        stops: [0.15, 0.4, 0.65, 0.9],
+      ).createShader(r),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: 24,
+          height: 1,
+        ),
       ),
     );
   }

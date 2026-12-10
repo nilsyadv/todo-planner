@@ -1,3 +1,5 @@
+import '../../../../core/theme/harmonize.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,7 +151,10 @@ class _TaskDetailsFieldsState extends State<TaskDetailsFields> {
             for (final c in widget.categories)
               ChoiceChip(
                 avatar: CircleAvatar(
-                  backgroundColor: Color(c.colorValue),
+                  backgroundColor: harmonize(
+                    Color(c.colorValue),
+                    Theme.of(context).colorScheme,
+                  ),
                   radius: 6,
                 ),
                 label: Text(c.name),

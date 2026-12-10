@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/core/theme/app_scroll.dart';
@@ -7,32 +9,34 @@ import 'package:planner/core/widgets/pressable.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 
 void main() {
-  final sendcircle = themeById('sendcircle');
-
-  test('Sendcircle light: white page, black buttons, lime accent', () {
-    final t = AppTheme.light(sendcircle);
-    expect(t.colorScheme.primary, const Color(0xFF111111));
-    expect(t.colorScheme.onPrimary, Colors.white);
-    // Selected chips are lime-tinted, not Material's default blue.
-    expect(t.colorScheme.secondaryContainer, const Color(0xFFEAF9B8));
-    final w = t.extension<WallpaperTheme>()!;
-    expect(w.motif, WallpaperMotif.plain);
-    expect(w.top, const Color(0xFFFFFFFF));
-    expect(w.accent, const Color(0xFFC8F23C));
-    expect(w.cardBorder, isNotNull, reason: 'a hairline, no shadow');
-    // The lime button carries dark text, not white.
-    expect(
-      t.floatingActionButtonTheme.foregroundColor,
-      const Color(0xFF111111),
-    );
-    expect(t.floatingActionButtonTheme.elevation, 0);
+  test('every theme is calm: soft text, muted colours, no neon', () {
+    for (final o in appThemeOptions) {
+      expect(o.motif, WallpaperMotif.calm, reason: o.id);
+      for (final b in Brightness.values) {
+        final t = b == Brightness.light ? AppTheme.light(o) : AppTheme.dark(o);
+        final s = t.colorScheme;
+        // Never pure black or pure white text.
+        expect(s.onSurface, isNot(const Color(0xFF000000)), reason: o.id);
+        expect(s.onSurface, isNot(const Color(0xFFFFFFFF)), reason: o.id);
+        // Muted: low saturation accent (no neon).
+        final sat = HSLColor.fromColor(s.primary).saturation;
+        expect(sat, lessThan(0.5), reason: '${o.id} $b primary saturation');
+        // Still readable: text on the page keeps real contrast.
+        final page = t.extension<WallpaperTheme>()!.top;
+        final lo = s.onSurface.computeLuminance();
+        final hi = page.computeLuminance();
+        final ratio = (math.max(lo, hi) + 0.05) / (math.min(lo, hi) + 0.05);
+        expect(ratio, greaterThan(7), reason: '${o.id} $b text contrast');
+      }
+    }
   });
 
-  test('Sendcircle dark: lime on black', () {
-    final t = AppTheme.dark(sendcircle);
-    expect(t.colorScheme.primary, const Color(0xFFC8F23C));
-    expect(t.colorScheme.onPrimary, const Color(0xFF111111));
-    expect(t.extension<WallpaperTheme>()!.top, const Color(0xFF0B0B0B));
+  test('Night shift is always dark and warm', () {
+    final o = themeById('night');
+    expect(o.forceDark, isTrue);
+    final w = AppTheme.dark(o).extension<WallpaperTheme>()!;
+    final hue = HSLColor.fromColor(w.accent).hue;
+    expect(hue, inInclusiveRange(15, 60), reason: 'amber, not blue');
   });
 
   test('every theme: pill buttons, no ripple, iOS page transitions', () {

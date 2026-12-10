@@ -1,3 +1,5 @@
+import '../../../../core/theme/harmonize.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,8 +20,8 @@ String formatDue(Task task) {
 
 Color priorityColor(Priority p, ColorScheme scheme) => switch (p) {
   Priority.none => scheme.outline,
-  Priority.low => Colors.green,
-  Priority.medium => Colors.orange,
+  Priority.low => harmonize(Colors.green, scheme),
+  Priority.medium => harmonize(Colors.orange, scheme),
   Priority.high => scheme.error,
 };
 
@@ -87,7 +89,7 @@ class TaskTile extends StatelessWidget {
           icon: Icons.circle,
           iconSize: 10,
           text: cat.name,
-          color: Color(cat.colorValue),
+          color: harmonize(Color(cat.colorValue), scheme),
         ),
       if (task.subtasks.isNotEmpty)
         _Meta(
@@ -104,7 +106,7 @@ class TaskTile extends StatelessWidget {
     final detailHeight = scaler.scale(18);
 
     final barColor = cat != null
-        ? Color(cat.colorValue)
+        ? harmonize(Color(cat.colorValue), scheme)
         : priorityColor(task.priority, scheme);
 
     return Pressable(
@@ -191,7 +193,12 @@ class TaskTile extends StatelessWidget {
                     tooltip: task.isStarred ? 'Remove star' : 'Star task',
                     icon: Icon(
                       task.isStarred ? Icons.star : Icons.star_border,
-                      color: task.isStarred ? Colors.amber : null,
+                      color: task.isStarred
+                          ? harmonize(
+                              Colors.amber,
+                              Theme.of(context).colorScheme,
+                            )
+                          : null,
                     ),
                     onPressed: onToggleStar,
                   ),

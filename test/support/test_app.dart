@@ -1,7 +1,12 @@
+import 'package:planner/features/shell/presentation/pill_nav.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:planner/features/holidays/presentation/holiday_providers.dart';
+
+import 'fake_holidays.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/app.dart';
@@ -78,7 +83,12 @@ class TestApp {
   final plannerApi = FakePlannerApi();
   final speech = FakeSpeechInput();
 
+  /// Tests of the dock's own auto-hide set this before pumping.
+  bool dockAutoHide = false;
+
   List<Override> get overrides => [
+    holidayGatewayProvider.overrideWithValue(FakeHolidayGateway()),
+    if (!dockAutoHide) dockAutoHideProvider.overrideWith((ref) => false),
     appDatabaseProvider.overrideWithValue(db),
     reminderSchedulerProvider.overrideWithValue(scheduler),
     widgetGatewayProvider.overrideWithValue(widgetGateway),
@@ -116,7 +126,9 @@ class TestApp {
     WidgetTester tester, {
     Size size = const Size(800, 2400),
     double textScale = 1.0,
+    bool autoHideDock = false,
   }) async {
+    dockAutoHide = autoHideDock;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -124,7 +136,15 @@ class TestApp {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     await tester.pumpWidget(
-      ProviderScope(overrides: overrides, child: const PlannerApp()),
+      ProviderScope(
+        overrides: [
+          ...overrides,
+          if (dockAutoHide) ...[
+            dockIdleProvider.overrideWith((ref) => const Duration(hours: 1)),
+          ],
+        ],
+        child: const PlannerApp(),
+      ),
     );
     await tester.pumpAndSettle();
   }

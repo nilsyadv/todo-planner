@@ -46,11 +46,11 @@ void main() {
       'Notes',
       'Attachments',
       'Widgets',
-      '12 themes',
+      '5 calm themes',
       'App lock',
       'Backup and restore',
       'Export',
-      'Email, Google or guest',
+      'One-tap sign in',
     ]) {
       expect(titles, contains(must));
     }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../auth/presentation/saved_login_providers.dart';
 import '../../onboarding/presentation/tour_providers.dart';
 import 'app_drawer.dart';
+import 'pill_nav.dart';
 
 /// Lets any tab open the side bar of the shell it lives in.
 final homeScaffoldKey = GlobalKey<ScaffoldState>();
@@ -79,7 +80,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return Scaffold(
       key: homeScaffoldKey,
       drawer: AppDrawer(shell: widget.shell),
-      body: widget.shell,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned.fill(child: widget.shell),
+            Positioned.fill(child: PillNav(shell: widget.shell)),
+          ],
+        ),
+      ),
     );
   }
 }

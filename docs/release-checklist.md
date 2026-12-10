@@ -96,6 +96,7 @@ versionCode and must rise with every upload).
 | Email address | Optional Google sign-in for Drive backup | No (stays between the user and Google) | Only if the user signs in |
 | User content (task text) | Optional AI planner: the goal text goes to the proxy and AI provider the **user** configured | Yes, with the user's chosen AI provider | Only when the user uses the planner. State it in the privacy policy |
 | Backups | Optional, in the user's own hidden Drive folder | No | |
+| Country (from the device region) | Calendar public holidays: the year and a two-letter country code are requested from date.nager.at and, for India, Google's public holiday calendar | No (not collected by the developer; the request carries no account or task data) | Always on; the last answer is kept for offline use |
 
   Data is encrypted in transit (HTTPS). Say how users can have data deleted:
   uninstall removes on-device data; Drive backups are deleted from the user's

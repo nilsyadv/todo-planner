@@ -2,8 +2,10 @@ import '../domain/backup_snapshot.dart';
 import 'backup_service.dart';
 import 'drive_gateway.dart';
 
-/// How many backups stay in Drive; older ones are removed after a new upload.
-const driveBackupsToKeep = 12;
+/// Exactly one backup stays in the cloud: the newest. The older one is
+/// removed right after a new upload succeeds, so there is never a moment
+/// without a good copy.
+const driveBackupsToKeep = 1;
 
 /// Backup and restore through Google Drive, on top of [BackupService].
 class DriveBackupService {
