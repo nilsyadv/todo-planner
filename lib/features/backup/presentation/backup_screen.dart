@@ -10,7 +10,6 @@ import '../../../core/widgets/undo_popup.dart';
 import '../../export/data/tasks_pdf.dart';
 import '../../export/domain/task_export.dart';
 import '../../tasks/presentation/providers/task_providers.dart';
-import '../data/drive_backup_service.dart' show driveBackupsToKeep;
 import '../data/drive_gateway.dart';
 import '../data/safety_copy_store.dart';
 import '../domain/backup_snapshot.dart';
@@ -165,26 +164,28 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       return;
     }
     if (!mounted) return;
-    final chosen = await _ask(
-      () => showDialog<DriveBackup>(
-        context: context,
-        builder: (ctx) => SimpleDialog(
-          title: Text(
-            'Restore from ${ref.read(driveGatewayProvider).cloudName}',
-          ),
-          children: [
-            for (final b in backups)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(ctx, b),
-                child: Text(
-                  '${_dateFormat.format(b.modified.toLocal())}'
-                  '  (${_size(b.sizeBytes)})',
+    final chosen = backups.length == 1
+        ? backups.first
+        : await _ask(
+            () => showDialog<DriveBackup>(
+              context: context,
+              builder: (ctx) => SimpleDialog(
+                title: Text(
+                  'Restore from ${ref.read(driveGatewayProvider).cloudName}',
                 ),
+                children: [
+                  for (final b in backups)
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx, b),
+                      child: Text(
+                        '${_dateFormat.format(b.modified.toLocal())}'
+                        '  (${_size(b.sizeBytes)})',
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
-    );
+            ),
+          );
     if (chosen == null) return;
     await _confirmAndRestore(await service.fetch(chosen));
   });
@@ -240,10 +241,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final when = last?.$1;
     final error = last?.$2;
     if (error != null && when == null) {
-      return 'Every 2 hours. Last try failed: $error';
+      return 'On close and sign out. Last try failed: $error';
     }
-    if (when == null) return 'Every 2 hours while the app is open';
-    return 'Every 2 hours. Last: ${_dateFormat.format(when.toLocal())}';
+    if (when == null) return 'When you close the app or sign out';
+    return 'When you close the app or sign out. Last: '
+        '${_dateFormat.format(when.toLocal())}';
   }
 
   // ----------------------------------------------------------------- build
@@ -331,14 +333,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   title: Text(_email!),
                   subtitle: Text(
                     _driveBackups.isEmpty
-                        ? 'No backups yet'
-                        : 'Last backup: '
+                        ? 'Backups are saved to this ${gateway.cloudName}. '
+                              'None yet.'
+                        : 'Saved in this ${gateway.cloudName}. Last backup: '
                               '${_dateFormat.format(_driveBackups.first.modified.toLocal())}',
                   ),
-                  trailing: TextButton(
-                    onPressed: _busy ? null : _driveSignOut,
-                    child: const Text('Sign out'),
-                  ),
+                  trailing: gateway is GoogleDriveGateway
+                      ? null
+                      : TextButton(
+                          onPressed: _busy ? null : _driveSignOut,
+                          child: const Text('Sign out'),
+                        ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.cloud_upload_outlined),
@@ -369,8 +374,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
-                    'Only this app can open these files. The last '
-                    '$driveBackupsToKeep backups are kept.',
+                    'Only this app can open this file. One backup is kept: it is '
+                    'replaced each time you close the app or sign out.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

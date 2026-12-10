@@ -118,3 +118,92 @@ ProgressStats computeProgress(List<Task> tasks, DateTime now) {
     year: year,
   );
 }
+
+/// More detail for the "Overall" card, all from the past-year day list.
+class OverallDetails {
+  const OverallDetails({
+    required this.yearDone,
+    required this.yearPlanned,
+    required this.activeDays,
+    required this.daysInWindow,
+    required this.bestDay,
+    required this.bestDayDone,
+    required this.averagePerActiveDay,
+    required this.busiestWeekday,
+    required this.doneThisMonth,
+    required this.doneLastMonth,
+    required this.perfectDays,
+  });
+
+  final int yearDone;
+  final int yearPlanned;
+
+  /// Days with at least one completed task.
+  final int activeDays;
+  final int daysInWindow;
+
+  /// The day with the most tasks done (null when none).
+  final DateTime? bestDay;
+  final int bestDayDone;
+  final double? averagePerActiveDay;
+
+  /// DateTime.monday..sunday: the weekday with the most tasks done.
+  final int? busiestWeekday;
+  final int doneThisMonth;
+  final int doneLastMonth;
+
+  /// Days where everything planned was done.
+  final int perfectDays;
+
+  double? get yearRate => yearPlanned == 0 ? null : yearDone / yearPlanned;
+}
+
+/// Pure: [stats.year] ends at [today].
+OverallDetails overallDetails(ProgressStats stats, DateTime today) {
+  var done = 0, planned = 0, active = 0, perfect = 0;
+  DateTime? best;
+  var bestDone = 0;
+  final byWeekday = List<int>.filled(8, 0);
+  var thisMonth = 0, lastMonth = 0;
+  final lastMonthStart = DateTime(today.year, today.month - 1);
+  for (final d in stats.year) {
+    done += d.done;
+    planned += d.planned;
+    if (d.done > 0) {
+      active++;
+      byWeekday[d.day.weekday] += d.done;
+      if (d.done > bestDone) {
+        bestDone = d.done;
+        best = d.day;
+      }
+    }
+    if (d.allDone) perfect++;
+    if (d.day.year == today.year && d.day.month == today.month) {
+      thisMonth += d.done;
+    } else if (d.day.year == lastMonthStart.year &&
+        d.day.month == lastMonthStart.month) {
+      lastMonth += d.done;
+    }
+  }
+  int? busiest;
+  var most = 0;
+  for (var w = 1; w <= 7; w++) {
+    if (byWeekday[w] > most) {
+      most = byWeekday[w];
+      busiest = w;
+    }
+  }
+  return OverallDetails(
+    yearDone: done,
+    yearPlanned: planned,
+    activeDays: active,
+    daysInWindow: stats.year.length,
+    bestDay: best,
+    bestDayDone: bestDone,
+    averagePerActiveDay: active == 0 ? null : done / active,
+    busiestWeekday: busiest,
+    doneThisMonth: thisMonth,
+    doneLastMonth: lastMonth,
+    perfectDays: perfect,
+  );
+}

@@ -1,12 +1,15 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/handwriting.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../domain/note.dart';
 import 'note_providers.dart';
+import 'ruled_paper.dart';
 import 'notes_screen.dart' show noteColors;
 
 /// Write or edit one note. Saves by itself when you leave (and when the app
@@ -25,6 +28,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     with WidgetsBindingObserver {
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _scroll = ScrollController();
   late final NoteRepository _repo;
   String? _id;
   int? _color;
@@ -119,6 +123,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     }
     _title.dispose();
     _body.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -168,12 +173,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
           actions: [
             IconButton(
               tooltip: _pinned ? 'Unpin' : 'Pin to top',
-              icon: Icon(_pinned ? Icons.push_pin : Icons.push_pin_outlined),
+              icon: Icon(
+                _pinned ? CupertinoIcons.pin_fill : CupertinoIcons.pin,
+              ),
               onPressed: () => setState(() => _pinned = !_pinned),
             ),
             IconButton(
               tooltip: 'Delete note',
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(CupertinoIcons.trash),
               onPressed: _delete,
             ),
           ],
@@ -204,38 +211,94 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _title,
-                            maxLines: null,
-                            textCapitalization: TextCapitalization.sentences,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
-                              hintText: 'Title',
-                              border: InputBorder.none,
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _body,
-                              maxLines: null,
-                              expands: true,
-                              keyboardType: TextInputType.multiline,
-                              textCapitalization: TextCapitalization.sentences,
-                              textAlignVertical: TextAlignVertical.top,
-                              onChanged: (_) => setState(() {}),
-                              decoration: const InputDecoration(
-                                hintText: 'Write something...',
-                                border: InputBorder.none,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // Body text and the ruled lines share one line
+                          // height, so the writing sits on the lines.
+                          final size = MediaQuery.textScalerOf(context)
+                              .scale(26);
+                          final pitch = size * 1.45;
+                          final ink = handwriting(
+                            theme.textTheme.bodyLarge,
+                            size: 26,
+                          );
+                          return RuledPaper(
+                            pitch: pitch,
+                            scroll: _scroll,
+                            top: 10,
+                            tint: _color == null ? null : Color(_color!),
+                            child: SingleChildScrollView(
+                              controller: _scroll,
+                              padding: const EdgeInsets.fromLTRB(
+                                58,
+                                10,
+                                16,
+                                40,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: box.maxHeight - 50,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    TextField(
+                                      controller: _title,
+                                      maxLines: null,
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      style: handwriting(
+                                        theme.textTheme.headlineSmall,
+                                        size: 34,
+                                        weight: FontWeight.w700,
+                                      ),
+                                      // One title line = one ruled line.
+                                      strutStyle: StrutStyle(
+                                        fontSize: 34,
+                                        height: pitch / 34,
+                                        forceStrutHeight: true,
+                                      ),
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Title',
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                    TextField(
+                                      controller: _body,
+                                      maxLines: null,
+                                      keyboardType: TextInputType.multiline,
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      style: ink,
+                                      strutStyle: StrutStyle(
+                                        fontSize: size,
+                                        height: 1.45,
+                                        forceStrutHeight: true,
+                                      ),
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Write something...',
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
                   ),

@@ -86,6 +86,17 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     return@setMethodCallHandler
                 }
+                if (call.method == "clearGoogleToken") {
+                    val token = call.argument<String>("token")
+                    Thread {
+                        try {
+                            if (token != null) GoogleAuthUtil.clearToken(this, token)
+                        } catch (_: Exception) {
+                        }
+                        main.post { result.success(null) }
+                    }.start()
+                    return@setMethodCallHandler
+                }
                 if (call.method != "pickGoogleAccount") {
                     result.notImplemented()
                     return@setMethodCallHandler

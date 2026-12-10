@@ -7,6 +7,8 @@ import 'package:planner/features/focus_blocking/domain/focus_block.dart';
 import 'package:planner/features/habits/data/drift_habit_repository.dart';
 import 'package:planner/features/planner/domain/ai_plan.dart';
 import 'package:planner/features/planner/domain/planner_settings.dart';
+import 'package:planner/features/money/data/drift_money_repository.dart';
+import 'package:planner/features/money/domain/money.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/recurrence.dart';
 import 'package:planner/features/tasks/domain/task.dart';
@@ -16,6 +18,11 @@ import 'support/test_app.dart';
 /// Every screen on a small phone (320 x 568) with the system font at 200%.
 /// Flutter reports a layout overflow as an exception, so an overflow anywhere
 /// fails the test. Long lists are scrolled so lazily built rows are checked too.
+/// The page's up-down scrollables (the top pill row scrolls sideways).
+final _vertical = find.byWidgetPredicate(
+  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+);
+
 void main() {
   setUpAll(TestApp.setUpAll);
 
@@ -76,7 +83,7 @@ void main() {
 
   /// Scrolls the first scrollable to its end in steps, pumping each.
   Future<void> scrollThrough(WidgetTester tester) async {
-    final scrollable = find.byType(Scrollable);
+    final scrollable = _vertical;
     if (scrollable.evaluate().isEmpty) return;
     for (var i = 0; i < 8; i++) {
       await tester.drag(
@@ -132,7 +139,7 @@ void main() {
     await scrollThrough(tester);
     // The header scrolls with the list: bring it back.
     await tester.drag(
-      find.byType(Scrollable).first,
+      _vertical.first,
       const Offset(0, 3000),
       warnIfMissed: false,
     );
@@ -143,7 +150,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('No tasks yet'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: _vertical.first,
     );
     expect(find.text('No tasks yet'), findsOneWidget);
     await empty.shutDown(tester);
@@ -248,6 +255,59 @@ void main() {
     await a.shutDown(tester);
   });
 
+  testWidgets('money: long names, big amounts, dialogs', (tester) async {
+    final a = await app(tester, seed: false);
+    final repo = DriftMoneyRepository(a.db);
+    final n = DateTime.now();
+    final day = moneyDayKey(n);
+    await repo.addEntry(
+      income: true,
+      title: longTitle,
+      amountCents: 99999999,
+      day: day,
+    );
+    await repo.addEntry(
+      income: false,
+      title: longTitle,
+      amountCents: 123456789,
+      day: day,
+      category: 'loans',
+    );
+    final bill = await repo.createBill(
+      name: longTitle.substring(0, 60),
+      amountCents: 98765432,
+      dueDay: 1,
+      category: 'fun',
+    );
+    await repo.setBillPaid(bill, monthKey(n), true, 98765432);
+    await openMenu(tester, 'Money');
+    await scrollThrough(tester);
+    await tester.drag(
+      _vertical.first,
+      const Offset(0, 5000),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Add a bill'),
+      200,
+      scrollable: _vertical.first,
+    );
+    await tester.ensureVisible(find.byTooltip('Add a bill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add a bill'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(AlertDialog),
+      const Offset(0, -300),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await a.shutDown(tester);
+  });
+
   testWidgets('progress', (tester) async {
     final a = await app(tester);
     await tab(tester, 'Mine');
@@ -272,7 +332,7 @@ void main() {
     // The list sits below the header: scroll until it is built.
     for (var i = 0; i < 12 && row.evaluate().isEmpty; i++) {
       await tester.drag(
-        find.byType(Scrollable).first,
+        find.byType(CustomScrollView).first,
         const Offset(0, -250),
         warnIfMissed: false,
       );

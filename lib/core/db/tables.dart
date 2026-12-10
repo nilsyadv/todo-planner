@@ -131,3 +131,41 @@ class Attachments extends Table with BaseColumns {
   TextColumn get kind => text().withDefault(const Constant('file'))();
   IntColumn get sizeBytes => integer().withDefault(const Constant(0))();
 }
+
+/// One expense or one income (schema v4). Amounts are whole cents.
+@DataClassName('MoneyEntryRow')
+@TableIndex(name: 'idx_money_day', columns: {#day})
+class MoneyEntries extends Table with BaseColumns {
+  /// 'expense' or 'income'.
+  TextColumn get kind => text()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  IntColumn get amountCents => integer()();
+
+  /// Expense category id (see `moneyCategories`); null for income.
+  TextColumn get category => text().nullable()();
+
+  /// Local day as yyyy-MM-dd.
+  TextColumn get day => text().withLength(min: 10, max: 10)();
+}
+
+/// A bill that comes back every month (rent, phone, ...).
+@DataClassName('BillRow')
+class Bills extends Table with BaseColumns {
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  IntColumn get amountCents => integer()();
+
+  /// Day of the month it is due, 1-31 (short months use their last day).
+  IntColumn get dueDay => integer().withDefault(const Constant(1))();
+  TextColumn get category => text().nullable()();
+}
+
+/// A bill paid in one month; soft deleted when it is un-ticked.
+@DataClassName('BillPaymentRow')
+@TableIndex(name: 'idx_bill_payments_bill', columns: {#billId})
+class BillPayments extends Table with BaseColumns {
+  TextColumn get billId => text().references(Bills, #id)();
+
+  /// yyyy-MM
+  TextColumn get month => text().withLength(min: 7, max: 7)();
+  IntColumn get amountCents => integer()();
+}

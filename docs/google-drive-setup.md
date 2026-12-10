@@ -87,3 +87,19 @@ The client ID is not a secret. Keep it out of the code anyway so each build
   data-safety form (backup files contain the user's task text).
 - iOS Drive backup is not set up yet (needs an iOS OAuth client and Info.plist
   entries).
+
+
+## This project's release key
+The release build is signed with `android/upload-keystore.jks`. Its SHA-1,
+which the Android OAuth client must list (package `id.personal.to_do_planner`),
+is:
+
+```
+EE:07:B1:E4:96:89:7B:D2:7A:ED:7F:C7:9E:A3:D3:2E:2B:52:5F:F4
+```
+
+Symptom when it is missing: "Continue with Google" appears to cancel by
+itself within a second, and Drive backup says it could not sign in. The app
+then falls back to the phone's own account chooser for sign-in (no profile
+photo and no Drive backup until the client exists). Use **Backup to a file** in
+the meantime.

@@ -53,50 +53,39 @@ void main() {
     testWidgets('a theme applies at once and is saved', (tester) async {
       final app = TestApp();
       await app.pump(tester);
-      expect(primary(tester), primaryOf('teal'));
+      expect(primary(tester), primaryOf('paper'));
       await openMenu(tester, 'Theme');
 
-      await tapText(tester, 'Indigo');
-      expect(app.settingsStore.settings.themeId, 'indigo');
-      expect(primary(tester), primaryOf('indigo'));
+      await tapText(tester, 'Sage');
+      expect(app.settingsStore.settings.themeId, 'sage');
+      expect(primary(tester), primaryOf('sage'));
       await app.shutDown(tester);
     });
 
-    testWidgets('twelve themes, no locks; Jarvis is always dark', (
+    testWidgets('five calm themes, no locks; Night shift is always dark', (
       tester,
     ) async {
       final app = TestApp();
       await app.pump(tester);
       await openMenu(tester, 'Theme');
 
-      expect(appThemeOptions, hasLength(12));
+      expect(appThemeOptions, hasLength(5));
       expect(find.byIcon(Icons.lock), findsNothing);
-      await tapText(tester, 'Jarvis');
-      expect(app.settingsStore.settings.themeId, 'jarvis');
+      await tester.ensureVisible(find.text('Night shift'));
+      await tapText(tester, 'Night shift');
+      expect(app.settingsStore.settings.themeId, 'night');
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark,
       );
-      expect(primary(tester), primaryOf('jarvis'));
+      expect(primary(tester), primaryOf('night'));
       await app.shutDown(tester);
     });
 
     testWidgets('a saved theme applies at start', (tester) async {
-      final app = TestApp(settings: const AppSettings(themeId: 'ocean'));
+      final app = TestApp(settings: const AppSettings(themeId: 'mist'));
       await app.pump(tester);
-      expect(primary(tester), primaryOf('ocean'));
-      await app.shutDown(tester);
-    });
-
-    testWidgets('theme screen: pick the app icon on its own', (tester) async {
-      final app = TestApp();
-      await app.pump(tester);
-      await openMenu(tester, 'Theme');
-      await tester.ensureVisible(find.bySemanticsLabel('Cocoa app icon'));
-      await tester.tap(find.bySemanticsLabel('Cocoa app icon'));
-      await tester.pumpAndSettle();
-      expect(app.settingsStore.settings.appIconId, 'cocoa');
-      expect(app.settingsStore.settings.launcherIconId, 'cocoa');
+      expect(primary(tester), primaryOf('mist'));
       await app.shutDown(tester);
     });
 

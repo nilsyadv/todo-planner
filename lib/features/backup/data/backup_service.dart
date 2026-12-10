@@ -38,6 +38,9 @@ class BackupService {
         habitLogs: await _db.select(_db.habitLogs).get(),
         focusSessions: await _db.select(_db.focusSessions).get(),
         attachments: await _db.select(_db.attachments).get(),
+        moneyEntries: await _db.select(_db.moneyEntries).get(),
+        bills: await _db.select(_db.bills).get(),
+        billPayments: await _db.select(_db.billPayments).get(),
       );
     });
   }
@@ -62,6 +65,9 @@ class BackupService {
 
     await _db.transaction(() async {
       // Children first, parents last (foreign keys are enforced).
+      await _db.delete(_db.billPayments).go();
+      await _db.delete(_db.bills).go();
+      await _db.delete(_db.moneyEntries).go();
       await _db.delete(_db.notes).go();
       await _db.delete(_db.attachments).go();
       await _db.delete(_db.focusSessions).go();
@@ -86,6 +92,9 @@ class BackupService {
         b.insertAll(_db.habitLogs, snapshot.habitLogs);
         b.insertAll(_db.focusSessions, snapshot.focusSessions);
         b.insertAll(_db.attachments, snapshot.attachments);
+        b.insertAll(_db.moneyEntries, snapshot.moneyEntries);
+        b.insertAll(_db.bills, snapshot.bills);
+        b.insertAll(_db.billPayments, snapshot.billPayments);
       });
     });
 

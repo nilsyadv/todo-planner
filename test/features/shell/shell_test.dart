@@ -1,3 +1,4 @@
+import 'package:planner/features/shell/presentation/pill_nav.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,11 @@ void main() {
       'Focus clock',
       'Help & contact',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(
+        find.descendant(of: find.byType(Drawer), matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
     }
     expect(find.text('Mine'), findsNothing, reason: 'renamed to Progress');
     await app.shutDown(tester);
@@ -76,9 +81,12 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     await openDrawer(tester);
-    await tester.tap(find.text('Progress'));
+    await tester.tap(
+      find.descendant(of: find.byType(Drawer), matching: find.text('Progress')),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Progress'), findsOneWidget); // app bar title
+    // The top pill and the page title.
+    expect(find.text('Progress'), findsNWidgets(2));
 
     await openDrawer(tester);
     await tester.tap(find.text('Help & contact'));
@@ -203,4 +211,29 @@ void main() {
       expect(testAccount.mergedWith(a).birthday, DateTime(2001, 1, 9));
     });
   });
+
+  testWidgets(
+    'the dock slides away when idle and a tap on the grip brings it back',
+    (tester) async {
+      final app = TestApp();
+      await app.pump(tester, autoHideDock: true);
+      // ignore: avoid_print
+      print(
+        'DBG pill=${find.byType(PillNav).evaluate().length} texts=${find.byType(Text).evaluate().map((e) => (e.widget as Text).data).toList()}',
+      );
+      expect(find.bySemanticsLabel('Show navigation'), findsNothing);
+      expect(find.text('Money'), findsOneWidget);
+
+      await tester.pump(const Duration(hours: 1, seconds: 1));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.bySemanticsLabel('Show navigation'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Show navigation'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.bySemanticsLabel('Show navigation'), findsNothing);
+      await tester.pump(const Duration(hours: 1, seconds: 1));
+      await tester.pump(const Duration(milliseconds: 600));
+      await app.shutDown(tester);
+    },
+  );
 }

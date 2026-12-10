@@ -19,6 +19,9 @@ part 'app_database.g.dart';
     HabitLogs,
     FocusSessions,
     Attachments,
+    MoneyEntries,
+    Bills,
+    BillPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -36,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bump on every schema change and add a step in [migration.onUpgrade].
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +56,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(habitLogs);
         await m.createTable(focusSessions);
         await m.createTable(attachments);
+      }
+      // v4: money (expenses, income, monthly bills).
+      if (from < 4) {
+        await m.createTable(moneyEntries);
+        await m.createTable(bills);
+        await m.createTable(billPayments);
       }
     },
     beforeOpen: (details) async {

@@ -15,6 +15,9 @@ abstract interface class GoogleAccountPicker {
   /// Play services (Google may show an approval screen first). Null when the
   /// person declines or it is not available: the caller carries on without.
   Future<String?> accessToken(String email, List<String> scopes);
+
+  /// Forgets a token Google rejected, so the next request gets a new one.
+  Future<void> clearToken(String token);
 }
 
 class ChannelGoogleAccountPicker implements GoogleAccountPicker {
@@ -32,6 +35,15 @@ class ChannelGoogleAccountPicker implements GoogleAccountPicker {
     } catch (e) {
       debugPrint('No Google access token: $e');
       return null;
+    }
+  }
+
+  @override
+  Future<void> clearToken(String token) async {
+    try {
+      await _channel.invokeMethod<void>('clearGoogleToken', {'token': token});
+    } catch (e) {
+      debugPrint('Could not clear the Google token: $e');
     }
   }
 

@@ -56,7 +56,9 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.calendar_month,
       'Calendar',
-      'Day, week and month views; list and calendar side by side on tablets.',
+      'Day, week and month tiles; list and calendar side by side on tablets. '
+          'Public holidays for your country are fetched from the internet each '
+          'time (only the year and country are sent) and saved for offline.',
     ),
     AppFeature(
       Icons.dashboard_customize_outlined,
@@ -98,7 +100,7 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.self_improvement,
       'Focus clock',
-      'Full-screen flip clock with the next event, and study, gym and '
+      'Full-screen clock with a ring of ticking seconds and the next event, and study, gym and '
           'meditation modes with sound (or your own song).',
     ),
     AppFeature(
@@ -132,6 +134,12 @@ const appFeatureGroups = <AppFeatureGroup>[
       'Colour, pin, search; saved as you type.',
     ),
     AppFeature(
+      Icons.account_balance_wallet_outlined,
+      'Money',
+      'What is left this month, expenses by category, monthly bills to tick '
+          'off and income. Stays on your device.',
+    ),
+    AppFeature(
       Icons.attach_file,
       'Attachments',
       'Keep photos and files with a task.',
@@ -152,9 +160,9 @@ const appFeatureGroups = <AppFeatureGroup>[
   AppFeatureGroup('Make it yours', Icons.palette_outlined, [
     AppFeature(
       Icons.palette_outlined,
-      '12 themes',
-      'Wallpaper, colours, cards, font and app icon together, including the '
-          'clean white Sendcircle and the neon Jarvis.',
+      '5 calm themes',
+      'Paper, Sage, Mist, Sand and a warm Night shift: muted colours and soft '
+          'text, made to be easy on the eyes.',
     ),
     AppFeature(
       Icons.photo_outlined,
@@ -186,7 +194,7 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.cloud_upload_outlined,
       'Backup and restore',
-      'To a file, Google Drive or OneDrive, automatically every 2 hours; '
+      'To a file, Google Drive or OneDrive, automatically when you close the app or sign out; '
           'restore with a safety copy first.',
     ),
     AppFeature(
@@ -203,8 +211,8 @@ const appFeatureGroups = <AppFeatureGroup>[
   AppFeatureGroup('Accounts', Icons.person_outline, [
     AppFeature(
       Icons.mail_outline,
-      'Email, Google or guest',
-      'Sign up with an email, continue with Google, or just try it as a guest.',
+      'One-tap sign in',
+      'Continue with Google. Outlook, Apple and Yahoo are coming soon.',
     ),
     AppFeature(
       Icons.fingerprint,

@@ -76,12 +76,12 @@ void main() {
     final a = PrefsAppSettingsStore(prefix: 'u.aaa.');
     final b = PrefsAppSettingsStore(prefix: 'u.bbb.');
     final legacy = PrefsAppSettingsStore();
-    await a.save(const AppSettings(themeId: 'teal', fontId: 'poppins'));
-    await b.save(const AppSettings(themeId: 'rose'));
+    await a.save(const AppSettings(themeId: 'sage', fontId: 'poppins'));
+    await b.save(const AppSettings(themeId: 'mist'));
 
-    expect((await a.load()).themeId, 'teal');
+    expect((await a.load()).themeId, 'sage');
     expect((await a.load()).fontId, 'poppins');
-    expect((await b.load()).themeId, 'rose');
+    expect((await b.load()).themeId, 'mist');
     expect((await b.load()).fontId, isNull);
     expect((await legacy.load()).themeId, defaultThemeId);
   });

@@ -2,6 +2,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
+/// The one launcher alias in use, and every alias the manifest declares.
+const currentLauncherIcon = 'indigo';
+const launcherIcons = <String>[
+  'jarvis',
+  'indigo',
+  'teal',
+  'rose',
+  'amber',
+  'forest',
+  'ocean',
+  'violet',
+  'slate',
+  'sunset',
+  'cocoa',
+];
+
 /// Switches the launcher icon to the one of the chosen color theme (Android:
 /// activity-aliases). Not available everywhere, so failures are only logged.
 abstract interface class AppIconGateway {

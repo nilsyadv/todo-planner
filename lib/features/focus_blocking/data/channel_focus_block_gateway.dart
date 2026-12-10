@@ -44,9 +44,11 @@ class ChannelFocusBlockGateway implements FocusBlockGateway {
   Future<List<InstalledApp>> installedApps() async {
     if (!_android) return const [];
     try {
-      final list = await _channel.invokeListMethod<Map>('installedApps');
+      final list = await _channel.invokeListMethod<Map<Object?, Object?>>(
+        'installedApps',
+      );
       return [
-        for (final m in list ?? const <Map>[])
+        for (final m in list ?? const <Map<Object?, Object?>>[])
           InstalledApp(
             package: m['package'] as String,
             label: m['label'] as String,

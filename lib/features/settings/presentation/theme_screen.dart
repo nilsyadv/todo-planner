@@ -122,11 +122,6 @@ class ThemeScreen extends ConsumerWidget {
             ),
             hint: 'Fonts download once, then work offline.',
           ),
-          section(
-            'App icon',
-            _IconPicker(settings: settings),
-            hint: 'The icon on your home screen.',
-          ),
         ],
       ),
     );
@@ -330,74 +325,6 @@ class _MyWallpaper extends ConsumerWidget {
               await controller.setWallpaper(null);
             },
           ),
-      ],
-    );
-  }
-}
-
-class _IconPicker extends ConsumerWidget {
-  const _IconPicker({required this.settings});
-
-  final AppSettings settings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(appSettingsControllerProvider.notifier);
-    final scheme = Theme.of(context).colorScheme;
-    final following = settings.appIconId == null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Icon follows the theme'),
-          subtitle: const Text(
-            'Some phones need the icon added to the home screen again.',
-          ),
-          value: following && settings.themeAppIcon,
-          onChanged: (on) async {
-            await controller.setThemeAppIcon(on);
-            if (on) await controller.setAppIcon(null);
-          },
-        ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            // Only themes with a launcher icon of their own.
-            for (final t in appThemeOptions)
-              if (t.iconId == null)
-                Semantics(
-                  button: true,
-                  label: '${t.name} app icon',
-                  selected: settings.launcherIconId == t.id,
-                  child: GestureDetector(
-                    onTap: () => controller.setAppIcon(t.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: settings.launcherIconId == t.id
-                              ? scheme.primary
-                              : Colors.transparent,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/icon/themes/${t.id}.png',
-                          width: 52,
-                          height: 52,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-          ],
-        ),
       ],
     );
   }

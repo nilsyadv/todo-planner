@@ -17,6 +17,14 @@ enum WallpaperMotif {
 
   /// No art: a flat, clean page (the Sendcircle theme).
   plain,
+
+  /// Warm off-white page with soft blurred light blobs; cards are frosted
+  /// glass (the Frost theme).
+  frost,
+
+  /// Eye-comfort themes: a flat, softly tinted page with no art, muted
+  /// colours and no pure black or white.
+  calm,
 }
 
 /// Everything a theme changes besides the Material color scheme: the
@@ -68,6 +76,58 @@ class WallpaperTheme extends ThemeExtension<WallpaperTheme> {
         accent: const Color(0xFFC8F23C),
         motif: motif,
         cardBorder: dark ? const Color(0xFF2A2A2A) : const Color(0xFFE6E6E0),
+        photoPath: photoPath,
+      );
+    }
+    if (motif == WallpaperMotif.calm) {
+      // Muted, low-saturation page and card: restful for long use.
+      return WallpaperTheme(
+        top: HSLColor.fromAHSL(
+          1,
+          h,
+          dark ? 0.10 : 0.24,
+          dark ? 0.095 : 0.95,
+        ).toColor(),
+        bottom: HSLColor.fromAHSL(
+          1,
+          h,
+          dark ? 0.12 : 0.20,
+          dark ? 0.13 : 0.905,
+        ).toColor(),
+        card: dark
+            ? HSLColor.fromAHSL(
+                1,
+                h,
+                0.10,
+                0.165,
+              ).toColor().withValues(alpha: 0.9)
+            : Colors.white.withValues(alpha: 0.74),
+        accent: HSLColor.fromAHSL(
+          1,
+          h,
+          dark ? 0.34 : 0.30,
+          dark ? 0.66 : 0.36,
+        ).toColor(),
+        motif: motif,
+        cardBorder: dark
+            ? Colors.white.withValues(alpha: 0.07)
+            : Colors.white.withValues(alpha: 0.7),
+        photoPath: photoPath,
+      );
+    }
+    if (motif == WallpaperMotif.frost) {
+      // Frost: warm cream page, white frosted cards, near-black accent.
+      return WallpaperTheme(
+        top: dark ? const Color(0xFF141312) : const Color(0xFFF6F2EC),
+        bottom: dark ? const Color(0xFF1E1C1A) : const Color(0xFFDEDAD4),
+        card: dark
+            ? Colors.white.withValues(alpha: 0.07)
+            : Colors.white.withValues(alpha: 0.66),
+        accent: dark ? const Color(0xFFF1EDE6) : const Color(0xFF151515),
+        motif: motif,
+        cardBorder: dark
+            ? Colors.white.withValues(alpha: 0.12)
+            : Colors.white.withValues(alpha: 0.9),
         photoPath: photoPath,
       );
     }
@@ -176,6 +236,12 @@ Color cardShadow(BuildContext context) {
   if (w == null) return Colors.black.withValues(alpha: 0.2);
   if (w.motif == WallpaperMotif.plain) return Colors.transparent;
   final dark = theme.brightness == Brightness.dark;
+  if (w.motif == WallpaperMotif.calm) {
+    return Colors.black.withValues(alpha: dark ? 0.35 : 0.08);
+  }
+  if (w.motif == WallpaperMotif.frost) {
+    return Colors.black.withValues(alpha: dark ? 0.4 : 0.10);
+  }
   return (dark ? Colors.black : w.accent).withValues(alpha: dark ? 0.5 : 0.28);
 }
 
@@ -271,7 +337,28 @@ class _MotifPainter extends CustomPainter {
 
     switch (motif) {
       case WallpaperMotif.plain:
+      case WallpaperMotif.calm:
         break; // a clean page: no art
+      case WallpaperMotif.frost:
+        // Soft warm light, like a lamp on a wall.
+        _glow(
+          canvas,
+          Offset(w * 0.95, h * 0.08),
+          u * 0.9,
+          dark ? const Color(0xFF8A5A20) : const Color(0xFFFFC27A),
+        );
+        _glow(
+          canvas,
+          Offset(w * 0.05, h * 0.6),
+          u * 0.8,
+          dark ? const Color(0xFF3A3A44) : const Color(0xFFFFFFFF),
+        );
+        _glow(
+          canvas,
+          Offset(w * 0.7, h * 1.0),
+          u * 0.8,
+          dark ? const Color(0xFF4A3A2A) : const Color(0xFFE9D3BC),
+        );
       case WallpaperMotif.mesh:
         _glow(canvas, Offset(w * 0.1, h * 0.05), u * 0.9, accent);
         _glow(canvas, Offset(w * 0.95, h * 0.35), u * 0.8, _shift(40));

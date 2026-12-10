@@ -1,3 +1,5 @@
+import 'core/platform/app_icon.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,27 +29,10 @@ class PlannerApp extends ConsumerWidget {
     final settings =
         ref.watch(appSettingsControllerProvider).value ?? const AppSettings();
     final option = themeById(settings.themeId);
-    // The launcher icon follows the theme (when the user allows it).
-    ref.listen(appSettingsControllerProvider, (prev, next) {
-      final v = next.value;
-      if (v == null) return;
-      // The icon picked on the theme screen, else the theme's own (if the
-      // person lets the icon follow the theme).
-      final wants = v.appIconId != null || v.themeAppIcon;
-      final p = prev?.value;
-      if (!wants ||
-          (p != null &&
-              p.launcherIconId == v.launcherIconId &&
-              p.themeAppIcon == v.themeAppIcon)) {
-        return;
-      }
-      // Applied when the app goes to the background (see AppIconSync).
-      ref.read(appIconSyncProvider).request(v.launcherIconId, [
-        // Only themes with an icon of their own have a launcher alias.
-        for (final t in appThemeOptions)
-          if (t.iconId == null) t.id,
-      ]);
-    });
+    // One app icon for every theme. Older installs may still have another
+    // launcher alias on; this switches them to the single current one (done
+    // when the app goes to the background, see AppIconSync).
+    ref.read(appIconSyncProvider).request(currentLauncherIcon, launcherIcons);
     ref.watch(fullscreenProvider);
     return MaterialApp.router(
       title: 'TODO Planner',

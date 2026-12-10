@@ -32,7 +32,7 @@ class BackupSummary {
 ///
 /// File format (JSON):
 /// ```
-/// { "format": "planner-backup", "schemaVersion": 3, "createdAt": "ISO-8601",
+/// { "format": "planner-backup", "schemaVersion": 4, "createdAt": "ISO-8601",
 ///   "tables": { "categories": [...], "tasks": [...], ... } }
 /// ```
 /// Rows use drift's generated JSON (DateTime = epoch millis). When the
@@ -53,6 +53,9 @@ class BackupSnapshot {
     this.habitLogs = const [],
     this.focusSessions = const [],
     this.attachments = const [],
+    this.moneyEntries = const [],
+    this.bills = const [],
+    this.billPayments = const [],
   });
 
   final int schemaVersion;
@@ -72,6 +75,11 @@ class BackupSnapshot {
   final List<HabitLogRow> habitLogs;
   final List<FocusSessionRow> focusSessions;
   final List<AttachmentRow> attachments;
+
+  /// Added in schema v4; older backups have none.
+  final List<MoneyEntryRow> moneyEntries;
+  final List<BillRow> bills;
+  final List<BillPaymentRow> billPayments;
 
   BackupSummary get summary => BackupSummary(
     tasks: tasks.where((t) => t.deletedAt == null).length,
@@ -97,6 +105,9 @@ class BackupSnapshot {
       'habitLogs': [for (final r in habitLogs) r.toJson()],
       'focusSessions': [for (final r in focusSessions) r.toJson()],
       'attachments': [for (final r in attachments) r.toJson()],
+      'moneyEntries': [for (final r in moneyEntries) r.toJson()],
+      'bills': [for (final r in bills) r.toJson()],
+      'billPayments': [for (final r in billPayments) r.toJson()],
     },
   };
 
@@ -190,6 +201,16 @@ class BackupSnapshot {
       attachments: tables['attachments'] == null
           ? const []
           : rows('attachments', AttachmentRow.fromJson),
+      // v1-v3 backups have no money tables.
+      moneyEntries: tables['moneyEntries'] == null
+          ? const []
+          : rows('moneyEntries', MoneyEntryRow.fromJson),
+      bills: tables['bills'] == null
+          ? const []
+          : rows('bills', BillRow.fromJson),
+      billPayments: tables['billPayments'] == null
+          ? const []
+          : rows('billPayments', BillPaymentRow.fromJson),
     );
     snapshot._checkIntegrity();
     return snapshot;
@@ -221,6 +242,9 @@ class BackupSnapshot {
     ids('habitLogs', habitLogs.map((r) => r.id));
     ids('focusSessions', focusSessions.map((r) => r.id));
     ids('attachments', attachments.map((r) => r.id));
+    ids('moneyEntries', moneyEntries.map((r) => r.id));
+    final billIds = ids('bills', bills.map((r) => r.id));
+    ids('billPayments', billPayments.map((r) => r.id));
 
     void need(bool ok, String what) {
       if (!ok) throw BackupException('This backup is damaged ($what).');
@@ -255,6 +279,9 @@ class BackupSnapshot {
     }
     for (final r in attachments) {
       need(taskIds.contains(r.taskId), 'an attachment has no task');
+    }
+    for (final r in billPayments) {
+      need(billIds.contains(r.billId), 'a bill payment has no bill');
     }
   }
 }

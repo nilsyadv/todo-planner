@@ -1,3 +1,5 @@
+import '../../../../core/theme/harmonize.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -213,7 +215,7 @@ class _CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = Color(category.colorValue);
+    final color = harmonize(Color(category.colorValue), scheme);
     final flat =
         theme.extension<WallpaperTheme>()?.motif == WallpaperMotif.plain;
     final initial = category.name.trim().isEmpty

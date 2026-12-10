@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/task.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:planner/features/tasks/presentation/widgets/calendar_entry_tile.dart';
+import 'package:planner/features/tasks/presentation/widgets/month_tiles.dart';
 
 import 'support/drawer_nav.dart';
 import 'support/test_app.dart';
@@ -69,10 +70,13 @@ void main() {
     (tester) async {
       final app = await appWithTasks(tester, const Size(1300, 900));
       await openFromDrawer(tester, 'Calendar');
-      final cal = tester.getRect(
-        find.byWidgetPredicate((w) => w is TableCalendar),
+      final cal = tester.getRect(find.byType(MonthTiles));
+      final task = tester.getTopLeft(
+        find.descendant(
+          of: find.byType(CalendarEntryTile),
+          matching: find.text('Task number 0'),
+        ),
       );
-      final task = tester.getTopLeft(find.text('Task number 0'));
       expect(
         task.dx,
         greaterThan(cal.right - 1),
@@ -85,10 +89,13 @@ void main() {
   testWidgets('calendar: stacked on a phone', (tester) async {
     final app = await appWithTasks(tester, const Size(400, 1600));
     await openFromDrawer(tester, 'Calendar');
-    final cal = tester.getRect(
-      find.byWidgetPredicate((w) => w is TableCalendar),
+    final cal = tester.getRect(find.byType(MonthTiles));
+    final task = tester.getTopLeft(
+      find.descendant(
+        of: find.byType(CalendarEntryTile),
+        matching: find.text('Task number 0'),
+      ),
     );
-    final task = tester.getTopLeft(find.text('Task number 0'));
     expect(task.dy, greaterThan(cal.bottom - 1), reason: 'task list below');
     await app.shutDown(tester);
   });

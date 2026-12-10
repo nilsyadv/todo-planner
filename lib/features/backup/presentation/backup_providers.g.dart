@@ -178,7 +178,7 @@ final class DriveGatewayProvider
   }
 }
 
-String _$driveGatewayHash() => r'bf5ab7b85f6d469f671719553986339cf3c3eafe';
+String _$driveGatewayHash() => r'b55ad423f8f330e70448c032e92037c343b7f8a7';
 
 @ProviderFor(driveBackupService)
 final driveBackupServiceProvider = DriveBackupServiceProvider._();
@@ -317,17 +317,20 @@ final class AutoBackupServiceProvider
 
 String _$autoBackupServiceHash() => r'9e86c256d4575a15f5255ec4ad0c18ab3a9e1646';
 
-/// Keeps the 2-hour automatic backup going. Watched once at the app root.
+/// Backs up when the app is closed or sent to the background (if the
+/// setting is on). Watched once at the app root.
 
 @ProviderFor(autoBackupRunner)
 final autoBackupRunnerProvider = AutoBackupRunnerProvider._();
 
-/// Keeps the 2-hour automatic backup going. Watched once at the app root.
+/// Backs up when the app is closed or sent to the background (if the
+/// setting is on). Watched once at the app root.
 
 final class AutoBackupRunnerProvider
     extends $FunctionalProvider<void, void, void>
     with $Provider<void> {
-  /// Keeps the 2-hour automatic backup going. Watched once at the app root.
+  /// Backs up when the app is closed or sent to the background (if the
+  /// setting is on). Watched once at the app root.
   AutoBackupRunnerProvider._()
     : super(
         from: null,
@@ -361,7 +364,7 @@ final class AutoBackupRunnerProvider
   }
 }
 
-String _$autoBackupRunnerHash() => r'9858ccc4cc8ae2fd1bec9360ac5d1ecc97db1ee7';
+String _$autoBackupRunnerHash() => r'553e4427d7b0ff31d2497d609057cf0e6650a02f';
 
 @ProviderFor(lastAutoBackup)
 final lastAutoBackupProvider = LastAutoBackupProvider._();

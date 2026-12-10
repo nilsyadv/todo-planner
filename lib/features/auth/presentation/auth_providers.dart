@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/account_store.dart';
+import '../../settings/presentation/settings_providers.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,8 @@ import '../data/saved_login.dart';
 import '../data/password_reset_mailer.dart';
 import '../data/auth_gateway.dart';
 import '../domain/account.dart';
+import '../../../core/tenancy/tenant_providers.dart';
+import '../../backup/presentation/backup_providers.dart';
 
 part 'auth_providers.g.dart';
 
@@ -52,10 +55,82 @@ class AuthController extends _$AuthController {
   }
 
   /// Throws [AuthException] with a readable message.
-  Future<void> signIn(AuthProvider provider) async {
+  ///
+  /// Someone this device has never seen is not logged straight in: they get
+  /// the sign-up step first ([SignInOutcome.needsSignup], the account waits
+  /// in [pendingSignupProvider]). Someone who signed in before, or the same
+  /// person who had an email account here, goes straight in.
+  Future<SignInOutcome> signIn(AuthProvider provider) async {
     final account = await ref.read(authGatewayProvider).signIn(provider);
-    await ref.read(accountStoreProvider).save(account);
+    final registry = ref.read(tenantRegistryProvider);
+    final key = account.tenantKey;
+    if (!registry.isKnown(key)) {
+      // The same address used an email account on this device before.
+      registry.adopt(
+        key,
+        fromKey: Account(
+          provider: AuthProvider.email,
+          email: account.email,
+          name: '',
+        ).tenantKey,
+      );
+    }
+    if (!registry.isKnown(key)) {
+      ref.read(pendingSignupProvider.notifier).set(account);
+      return SignInOutcome.needsSignup;
+    }
+    await _remember(account);
     state = AsyncData(account);
+    return SignInOutcome.signedIn;
+  }
+
+  /// The sign-up step: creates the account on this device and signs in.
+  Future<void> completeSignup({String? name}) async {
+    final pending = ref.read(pendingSignupProvider);
+    if (pending == null) return;
+    final trimmed = name?.trim() ?? '';
+    final account = trimmed.isEmpty ? pending : pending.copyWith(name: trimmed);
+    ref.read(tenantRegistryProvider).resolve(account.tenantKey);
+    ref.read(pendingSignupProvider.notifier).set(null);
+    await _remember(account);
+    state = AsyncData(account);
+  }
+
+  Future<void> _remember(Account account) async {
+    final store = ref.read(accountStoreProvider);
+    await store.save(account);
+    await store.saveLast(account);
+  }
+
+  /// Quick login for the person who signed out last: the phone's fingerprint,
+  /// face or screen lock instead of the Google screens. False when the
+  /// unlock was cancelled or failed.
+  Future<bool> quickLogin() async {
+    final last = await ref.read(accountStoreProvider).loadLast();
+    if (last == null) return false;
+    final ok = await ref
+        .read(deviceLockProvider)
+        .unlock('Unlock to open TODO Planner');
+    if (!ok) return false;
+    await ref.read(accountStoreProvider).save(last);
+    state = AsyncData(last);
+    return true;
+  }
+
+  /// "Not you?": forgets the remembered person.
+  Future<void> forgetLast() async {
+    await ref.read(accountStoreProvider).saveLast(null);
+  }
+
+  /// "Use a different account" on the sign-up step.
+  Future<void> cancelSignup() async {
+    final pending = ref.read(pendingSignupProvider);
+    ref.read(pendingSignupProvider.notifier).set(null);
+    if (pending != null) {
+      try {
+        await ref.read(authGatewayProvider).signOut(pending.provider);
+      } catch (_) {}
+    }
   }
 
   /// Creates an email account on this device and signs in.
@@ -188,14 +263,47 @@ class AuthController extends _$AuthController {
     state = AsyncData(next);
   }
 
-  Future<void> signOut() async {
+  /// Backs up first (when there is a cloud account), then signs out.
+  /// [onStep] tells the screen what is happening, so a wait is never blank.
+  Future<void> signOut({void Function(String step)? onStep}) async {
     final current = state.value;
     if (current != null && current.provider != AuthProvider.local) {
+      if ((ref.read(appSettingsControllerProvider).value?.autoBackup ?? true) &&
+          current.provider == AuthProvider.google) {
+        try {
+          await ref
+              .read(autoBackupServiceProvider)
+              .backupNow(force: true, timeout: const Duration(seconds: 20));
+        } catch (_) {
+          // A failed backup must never trap someone in the app.
+        }
+      }
+      onStep?.call('Signing out…');
       await ref.read(authGatewayProvider).signOut(current.provider);
     }
     await ref.read(accountStoreProvider).save(null);
     state = const AsyncData(null);
   }
+}
+
+/// Who signed in last on this device (offered for a quick unlock at login).
+@Riverpod(keepAlive: true)
+Future<Account?> lastAccount(Ref ref) async {
+  ref.watch(authControllerProvider); // refresh after every sign in / out
+  final last = await ref.read(accountStoreProvider).loadLast();
+  if (last == null || last.provider != AuthProvider.google) return null;
+  return last;
+}
+
+enum SignInOutcome { signedIn, needsSignup }
+
+/// A first sign-in waiting for the person to create their account.
+@Riverpod(keepAlive: true)
+class PendingSignup extends _$PendingSignup {
+  @override
+  Account? build() => null;
+
+  void set(Account? account) => state = account;
 }
 
 enum ResetStatus { sent, notConfigured, debugShown, failed }

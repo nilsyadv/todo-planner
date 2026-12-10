@@ -5,6 +5,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
+import '../../auth/data/google_account_picker.dart';
+
 /// Web OAuth client ID, passed at build time:
 /// `flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=xxxx.apps.googleusercontent.com`
 /// See docs/google-drive-setup.md. A client ID is not a secret.
@@ -80,20 +82,30 @@ abstract interface class DriveGateway {
 }
 
 class GoogleDriveGateway implements DriveGateway {
-  GoogleDriveGateway({String? serverClientId})
-    : _serverClientId = (serverClientId?.isNotEmpty ?? false)
-          ? serverClientId!
-          : googleServerClientId;
+  /// [accountEmail] is the Google account the person signed in to the app
+  /// with: backups always go to that account's Drive, so nothing here ever
+  /// asks them to sign in again.
+  GoogleDriveGateway({
+    String? serverClientId,
+    String? Function()? accountEmail,
+    GoogleAccountPicker? tokens,
+  }) : _serverClientId = (serverClientId?.isNotEmpty ?? false)
+           ? serverClientId!
+           : googleServerClientId,
+       // ignore: prefer_initializing_formals
+       _accountEmail = accountEmail,
+       _tokens = tokens ?? ChannelGoogleAccountPicker();
 
   final String _serverClientId;
-  bool _initialized = false;
+  final String? Function()? _accountEmail;
+  final GoogleAccountPicker _tokens;
+  String? _lastToken;
 
   @override
   String get cloudName => 'Google Drive';
 
   @override
   String get setupDoc => 'docs/google-drive-setup.md';
-  GoogleSignInAccount? _account;
 
   // Android only for now: iOS needs its own OAuth client + Info.plist setup.
   @override
@@ -102,24 +114,18 @@ class GoogleDriveGateway implements DriveGateway {
       defaultTargetPlatform == TargetPlatform.android &&
       _serverClientId.isNotEmpty;
 
-  Future<void> _init() async {
-    if (_initialized) return;
-    await ensureGoogleSignInReady(_serverClientId);
-    _initialized = true;
-  }
-
+  /// The app's Google account, or null when the person did not sign in with
+  /// Google. Never shows anything.
   @override
   Future<String?> signedInEmail() async {
     if (!isConfigured) return null;
-    try {
-      await _init();
-      _account = await GoogleSignIn.instance.attemptLightweightAuthentication();
-      return _account?.email;
-    } catch (_) {
-      return null;
-    }
+    final email = _accountEmail?.call();
+    return (email == null || email.isEmpty) ? null : email;
   }
 
+  /// Nothing to ask: the account is the one the app was signed in with. This
+  /// only makes sure Drive access works (Google may show its one-time
+  /// "allow access" screen the very first time).
   @override
   Future<String> signIn() async {
     if (!isConfigured) {
@@ -128,68 +134,59 @@ class GoogleDriveGateway implements DriveGateway {
         'See docs/google-drive-setup.md.',
       );
     }
-    try {
-      await _init();
-      final account = await GoogleSignIn.instance.authenticate(
-        scopeHint: const [driveAppDataScope],
+    final email = await signedInEmail();
+    if (email == null) {
+      throw const DriveException(
+        'Backup to Google Drive needs a Google account. Sign in with Google.',
       );
-      // Authentication and authorization are separate steps in v7.
-      await account.authorizationClient.authorizeScopes(const [
-        driveAppDataScope,
-      ]);
-      _account = account;
-      return account.email;
-    } on GoogleSignInException catch (e) {
-      throw DriveException(_describe(e));
     }
+    await _token(email);
+    return email;
   }
 
+  /// The app's own sign-out ends the Google session; nothing to do here.
   @override
   Future<void> signOut() async {
-    try {
-      await _init();
-      await GoogleSignIn.instance.signOut();
-    } finally {
-      _account = null;
-    }
+    _lastToken = null;
   }
 
-  String _describe(GoogleSignInException e) => switch (e.code) {
-    GoogleSignInExceptionCode.canceled =>
-      'Sign-in was cancelled. If you did not cancel it, the OAuth setup '
-          'may be wrong (see docs/google-drive-setup.md).',
-    GoogleSignInExceptionCode.clientConfigurationError ||
-    GoogleSignInExceptionCode.providerConfigurationError =>
-      'Google sign-in is not configured correctly for this build '
-          '(package name, SHA-1 or client ID). See docs/google-drive-setup.md.',
-    GoogleSignInExceptionCode.interrupted =>
-      'Sign-in was interrupted. Please try again.',
-    _ => 'Google sign-in failed: ${e.description ?? e.code.name}',
-  };
+  Future<String> _token(String email, {bool fresh = false}) async {
+    if (fresh && _lastToken != null) {
+      await _tokens.clearToken(_lastToken!);
+      _lastToken = null;
+    }
+    final token = await _tokens.accessToken(email, const [driveAppDataScope]);
+    if (token == null) {
+      throw const DriveException(
+        'Google Drive access was not allowed. Open Backup & restore and try '
+        'again, then choose Allow.',
+      );
+    }
+    return _lastToken = token;
+  }
 
   // -------------------------------------------------------------- Drive API
 
-  Future<T> _withApi<T>(Future<T> Function(drive.DriveApi api) body) async {
-    final account = _account ?? await _restore();
-    if (account == null) {
-      throw const DriveException('Sign in to Google first.');
-    }
-    final http.Client client;
-    try {
-      final headers = await account.authorizationClient.authorizationHeaders(
-        const [driveAppDataScope],
-        promptIfNecessary: true,
+  Future<T> _withApi<T>(
+    Future<T> Function(drive.DriveApi api) body, {
+    bool retried = false,
+  }) async {
+    final email = await signedInEmail();
+    if (email == null) {
+      throw const DriveException(
+        'Backup to Google Drive needs a Google account. Sign in with Google.',
       );
-      if (headers == null) {
-        throw const DriveException('Drive access was not granted.');
-      }
-      client = _HeaderClient(headers);
-    } on GoogleSignInException catch (e) {
-      throw DriveException(_describe(e));
     }
+    final token = await _token(email, fresh: retried);
+    final client = _HeaderClient({'Authorization': 'Bearer $token'});
     try {
       return await body(drive.DriveApi(client));
     } on drive.DetailedApiRequestError catch (e) {
+      // An expired token: get a fresh one once.
+      if (e.status == 401 && !retried) {
+        client.close();
+        return _withApi(body, retried: true);
+      }
       throw DriveException(_describeApi(e));
     } on http.ClientException {
       throw const DriveException('No connection to Google Drive.');
@@ -198,15 +195,9 @@ class GoogleDriveGateway implements DriveGateway {
     }
   }
 
-  Future<GoogleSignInAccount?> _restore() async {
-    await _init();
-    return _account = await GoogleSignIn.instance
-        .attemptLightweightAuthentication();
-  }
-
   String _describeApi(drive.DetailedApiRequestError e) {
     if (e.status == 401) {
-      return 'Google Drive access expired. Sign out and in again.';
+      return 'Google Drive access expired. Please try again.';
     }
     if (e.status == 403) {
       return 'Google Drive refused access. Check that the Drive API is '

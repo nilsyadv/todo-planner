@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/features/clock/presentation/clock_screen.dart';
-import 'package:planner/features/clock/presentation/flip_digits.dart';
+import 'package:planner/features/clock/presentation/focus_dial.dart';
 import 'package:planner/features/tasks/domain/task.dart';
 import 'package:planner/features/tasks/presentation/providers/task_providers.dart';
 
@@ -41,7 +41,7 @@ void main() {
     }
   }
 
-  testWidgets('hour, minute and second flip cards, next event under date', (
+  testWidgets('the time is big digits in a ring, no boxes, next event shown', (
     tester,
   ) async {
     final now = DateTime.now();
@@ -54,26 +54,33 @@ void main() {
       ),
     ], now);
 
-    expect(find.byType(FlipPair), findsNWidgets(3));
+    expect(find.byType(FocusDial), findsOneWidget);
     expect(find.textContaining('Dentist'), findsOneWidget);
+    // Nothing is drawn as a card.
+    expect(
+      find.descendant(of: find.byType(FocusDial), matching: find.byType(Card)),
+      findsNothing,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('cards are centered and square', (tester) async {
+  testWidgets('shows hour, minute and seconds and is centered', (tester) async {
     await pump(tester, const [], DateTime(2099, 1, 1, 9, 5, 7));
-    final cards = find.byType(FlipPair);
-    final hour = tester.getRect(cards.at(0));
-    final minute = tester.getRect(cards.at(1));
-    expect(hour.width, hour.height);
-    expect((hour.center.dy - minute.center.dy).abs(), lessThan(1));
-    final screenCenter = const Offset(500, 300);
-    final mid = Offset((hour.left + minute.right) / 2, hour.center.dy);
-    expect((mid - screenCenter).distance, lessThan(2));
+    final text = find.descendant(
+      of: find.byType(FocusDial),
+      matching: find.byType(Text),
+    );
+    final all = [for (final e in text.evaluate()) (e.widget as Text).data];
+    expect(all, containsAll(['09', '05', '07', 'THURSDAY']));
+    final dial = tester.getRect(find.byType(FocusDial));
+    expect((dial.center - const Offset(500, 300)).distance, lessThan(40));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a changed value flips (animation runs)', (tester) async {
-    var now = DateTime(2099, 1, 1, 9, 5, 7);
+  testWidgets('a new second lights the next tick and a new minute fades in', (
+    tester,
+  ) async {
+    var now = DateTime(2099, 1, 1, 9, 5, 59);
     audio = FakeFocusAudio();
     tester.view.physicalSize = const Size(1000, 600);
     tester.view.devicePixelRatio = 1;
@@ -90,11 +97,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 20));
-    final before = find.byType(Transform).evaluate().length;
-    now = DateTime(2099, 1, 1, 9, 5, 8);
+    expect(find.text('05'), findsOneWidget);
+    now = DateTime(2099, 1, 1, 9, 6, 0);
     await tester.pump(const Duration(seconds: 1)); // timer tick -> setState
-    await tester.pump(const Duration(milliseconds: 150)); // mid-flip
-    expect(find.byType(Transform).evaluate().length, greaterThan(before));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('06'), findsOneWidget);
+    expect(find.text('00'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());
   });
@@ -137,19 +145,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('portrait: cards stack and still fit', (tester) async {
-    await pump(
-      tester,
-      const [],
-      DateTime(2099, 1, 1, 9, 5, 7),
-      size: const Size(400, 900),
-    );
-    final cards = find.byType(FlipPair);
-    final a = tester.getRect(cards.at(0));
-    final b = tester.getRect(cards.at(1));
-    expect(b.top, greaterThan(a.bottom));
-    expect(a.left, greaterThanOrEqualTo(0));
-    expect(a.right, lessThanOrEqualTo(400));
-    await tester.pumpWidget(const SizedBox());
+  testWidgets('portrait and a tiny screen at 200% text: no overflow', (
+    tester,
+  ) async {
+    for (final size in const [Size(400, 900), Size(320, 568)]) {
+      await pump(tester, const [], DateTime(2099, 1, 1, 9, 5, 7), size: size);
+      final dial = tester.getRect(find.byType(FocusDial));
+      expect(dial.left, greaterThanOrEqualTo(0));
+      expect(dial.right, lessThanOrEqualTo(size.width));
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -18,7 +17,7 @@ import '../data/focus_audio.dart';
 import '../data/focus_song_store.dart';
 import '../domain/focus_mode.dart';
 import '../domain/upcoming.dart';
-import 'flip_digits.dart';
+import 'focus_dial.dart';
 
 part 'clock_screen.g.dart';
 
@@ -41,10 +40,10 @@ FocusAudio focusAudio(Ref ref) {
   return audio;
 }
 
-/// Focus mode: the whole screen is a flip clock (system bars hidden, screen
-/// kept on). Two centered, rounded cards show hours and minutes; seconds flip
-/// in the corner of the minute card. Pick Study, Gym or Meditation for
-/// looping music. Tap anywhere to show or hide the controls.
+/// Focus mode: the whole screen is a clock (system bars hidden, screen kept
+/// on): thin digits inside a ring of 60 ticks that light up second by second,
+/// over a soft glow, no boxes. Pick Study, Gym or Meditation for looping
+/// music. Tap anywhere to show or hide the controls.
 class ClockScreen extends ConsumerStatefulWidget {
   const ClockScreen({super.key, this.clock});
 
@@ -197,84 +196,11 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
     final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final scheme = Theme.of(context).colorScheme;
 
-    final hour = use24
-        ? _now.hour
-        : (_now.hour % 12 == 0 ? 12 : _now.hour % 12);
-    String two(int n) => n.toString().padLeft(2, '0');
-
-    final accent = _mode == FocusMode.clock ? scheme.primary : _mode.color;
-    final top = Color.alphaBlend(
-      accent.withValues(alpha: 0.10),
-      const Color(0xFF121214),
-    );
-    final bottom = Color.alphaBlend(
-      accent.withValues(alpha: 0.08),
-      const Color(0xFF0C0C0E),
-    );
-    final digit = Color.alphaBlend(
-      accent.withValues(alpha: 0.40),
-      const Color(0xFFB0B0B0),
-    );
-    const caption = Color(0xFF9E9E9E);
-
-    Widget card(
-      double side, {
-      required String value,
-      required String topText,
-      Widget? underTop,
-      Widget? bottomLeft,
-      Widget? bottomRight,
-    }) {
-      final small = (side * 0.06).clamp(13.0, 30.0);
-      final style = TextStyle(
-        color: caption,
-        fontSize: small,
-        fontWeight: FontWeight.w700,
-      );
-      return SizedBox(
-        width: side,
-        height: side,
-        child: Stack(
-          children: [
-            FlipPair(
-              value: value,
-              height: side,
-              width: side,
-              radius: side * 0.13,
-              digitColor: digit,
-              topColor: top,
-              bottomColor: bottom,
-            ),
-            Positioned(
-              top: side * 0.05,
-              left: 0,
-              right: 0,
-              child: Text(topText, textAlign: TextAlign.center, style: style),
-            ),
-            if (underTop != null)
-              Positioned(
-                top: side * 0.05 + small * 1.7,
-                left: side * 0.08,
-                right: side * 0.08,
-                child: Center(child: underTop),
-              ),
-            if (bottomLeft != null)
-              Positioned(
-                bottom: side * 0.06,
-                left: side * 0.07,
-                child: bottomLeft,
-              ),
-            if (bottomRight != null)
-              Positioned(
-                bottom: side * 0.05,
-                right: side * 0.06,
-                child: bottomRight,
-              ),
-          ],
-        ),
-      );
-    }
-
+    // The clock is always dark: lift the theme colour so it glows on black.
+    final hsl = HSLColor.fromColor(scheme.primary);
+    final accent = _mode == FocusMode.clock
+        ? hsl.withLightness(hsl.lightness.clamp(0.62, 0.78)).toColor()
+        : _mode.color;
     return Scaffold(
       backgroundColor: Colors.black,
       body: GestureDetector(
@@ -283,84 +209,20 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  const pad = 20.0;
-                  final wide = box.maxWidth > box.maxHeight;
-                  final side = wide
-                      ? ((box.maxWidth - pad * 3) / 2).clamp(
-                          0.0,
-                          box.maxHeight - pad * 2 - 96,
-                        )
-                      : ((box.maxHeight - pad * 3 - 96) / 2).clamp(
-                          0.0,
-                          box.maxWidth - pad * 2,
-                        );
-                  final small = (side * 0.06).clamp(13.0, 30.0);
-                  final hourCard = card(
-                    side,
-                    value: two(hour),
-                    topText: DateFormat('dd/MM/yy').format(_now),
-                    underTop: next == null
-                        ? null
-                        : _NextChip(
-                            entry: next,
-                            now: _now,
-                            fontSize: small * 0.82,
-                          ),
-                    bottomLeft: use24
-                        ? null
-                        : Text(
-                            _now.hour < 12 ? 'AM' : 'PM',
-                            style: TextStyle(
-                              color: caption,
-                              fontSize: small * 1.1,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                  );
-                  final minuteCard = card(
-                    side,
-                    value: two(_now.minute),
-                    topText: DateFormat.EEEE().format(_now),
-                    bottomLeft: _mode == FocusMode.clock
-                        ? null
-                        : Text(
-                            _mode.label.toUpperCase(),
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: small,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                    // Seconds flip too.
-                    bottomRight: FlipPair(
-                      value: two(_now.second),
-                      height: side * 0.15,
-                      radius: side * 0.03,
-                      gap: 3,
-                      digitColor: digit,
-                      topColor: top,
-                      bottomColor: bottom,
-                    ),
-                  );
-                  final gap = SizedBox(
-                    width: wide ? pad : 0,
-                    height: wide ? 0 : pad,
-                  );
-                  return Center(
-                    child: wide
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [hourCard, gap, minuteCard],
-                          )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [hourCard, gap, minuteCard],
-                          ),
-                  );
-                },
+              child: Padding(
+                // Keep the dial clear of the control rows when they show.
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: FocusDial(
+                  now: _now,
+                  use24: use24,
+                  accent: accent,
+                  modeLabel: _mode == FocusMode.clock
+                      ? null
+                      : _mode.label.toUpperCase(),
+                  next: next == null
+                      ? null
+                      : _NextChip(entry: next, now: _now, fontSize: 14),
+                ),
               ),
             ),
             // Controls fade in and out; they never block the clock.

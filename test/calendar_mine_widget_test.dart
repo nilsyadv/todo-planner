@@ -8,11 +8,16 @@ import 'package:planner/core/db/app_database.dart';
 import 'package:planner/core/notifications/notification_providers.dart';
 import 'package:planner/core/providers/database_provider.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
-import 'package:planner/features/tasks/domain/calendar.dart';
 import 'package:planner/features/tasks/presentation/providers/calendar_providers.dart';
 import 'package:planner/features/tasks/domain/recurrence.dart';
 import 'package:planner/features/tasks/domain/task.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:planner/features/tasks/presentation/widgets/calendar_entry_tile.dart';
+import 'package:planner/features/holidays/domain/holiday.dart';
+import 'package:planner/features/holidays/presentation/holiday_providers.dart';
+import 'package:planner/features/tasks/presentation/widgets/month_tiles.dart';
+
+import 'support/fake_holidays.dart';
+
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'package:planner/features/widget/presentation/widget_providers.dart';
@@ -38,7 +43,10 @@ void main() {
     repo = DriftTaskRepository(db);
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    FakeHolidayGateway? holidays,
+  }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -49,6 +57,9 @@ void main() {
             MemoryAccountStore(testAccount),
           ),
           appDatabaseProvider.overrideWithValue(db),
+          holidayGatewayProvider.overrideWithValue(
+            holidays ?? FakeHolidayGateway(),
+          ),
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
           widgetGatewayProvider.overrideWithValue(FakeWidgetGateway()),
         ],
@@ -101,16 +112,37 @@ void main() {
     await pumpApp(tester);
     await openTab(tester, 'Calendar');
 
-    expect(find.byWidgetPredicate((w) => w is TableCalendar), findsOneWidget);
-    expect(find.text('Write report'), findsOneWidget);
-    expect(find.text('Call dentist'), findsOneWidget);
-    expect(find.text('Tomorrow thing'), findsNothing);
+    expect(find.byType(MonthTiles), findsOneWidget);
+    // The task list under the grid (tiles may also show titles in small).
+    Finder inList(String t) => find.descendant(
+      of: find.byType(CalendarEntryTile),
+      matching: find.text(t),
+    );
+    expect(inList('Write report'), findsOneWidget);
+    expect(inList('Call dentist'), findsOneWidget);
+    expect(inList('Tomorrow thing'), findsNothing);
     expect(find.text('0 of 2 done'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
     expect(find.text('1 of 2 done'), findsOneWidget);
 
+    await shutDown(tester);
+  });
+
+  testWidgets('a public holiday from the internet shows on its day', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      holidays: FakeHolidayGateway(
+        live: [Holiday(date: today, name: 'Festival of Tests')],
+      ),
+    );
+    await openTab(tester, 'Calendar');
+    // On the day's tile and in the chip under the grid.
+    expect(find.text('Festival of Tests'), findsWidgets);
+    expect(find.byType(Chip), findsOneWidget);
     await shutDown(tester);
   });
 
@@ -145,17 +177,20 @@ void main() {
     await openTab(tester, 'Calendar');
 
     await setMode(tester, 'Week');
-    final cal = tester.widget<TableCalendar<DayEntry>>(
-      find.byType(TableCalendar<DayEntry>),
+    expect(tester.widget<MonthTiles>(find.byType(MonthTiles)).weekOnly, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(CalendarEntryTile),
+        matching: find.text('Today task'),
+      ),
+      findsOneWidget,
     );
-    expect(cal.calendarFormat, CalendarFormat.week);
-    expect(find.text('Today task'), findsOneWidget);
 
     await setMode(tester, 'Month');
-    final cal2 = tester.widget<TableCalendar<DayEntry>>(
-      find.byType(TableCalendar<DayEntry>),
+    expect(
+      tester.widget<MonthTiles>(find.byType(MonthTiles)).weekOnly,
+      isFalse,
     );
-    expect(cal2.calendarFormat, CalendarFormat.month);
 
     await shutDown(tester);
   });

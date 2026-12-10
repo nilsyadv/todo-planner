@@ -25,6 +25,15 @@ class Tenant {
 abstract interface class TenantRegistry {
   Tenant resolve(String key);
 
+  /// Whether this device already has data for [key] (so signing in is a
+  /// return, not a first sign-up).
+  bool isKnown(String key);
+
+  /// Makes [key] use the data of [fromKey] (the same person signing in
+  /// another way, for example Google after an email account). No-op when
+  /// [fromKey] is unknown or [key] is already known.
+  void adopt(String key, {required String fromKey});
+
   /// Remembers which tenant is on screen (for the home-screen widget's
   /// background engine, which has no providers). Null = nobody.
   void setActive(Tenant? tenant);
@@ -59,6 +68,17 @@ class PrefsTenantRegistry implements TenantRegistry {
     } catch (_) {
       return {};
     }
+  }
+
+  @override
+  bool isKnown(String key) => _map.containsKey(key);
+
+  @override
+  void adopt(String key, {required String fromKey}) {
+    final from = _map[fromKey];
+    if (from == null || _map.containsKey(key)) return;
+    _map[key] = from;
+    _prefs.setString(_mapKey, jsonEncode(_map));
   }
 
   @override
@@ -107,6 +127,15 @@ class PrefsTenantRegistry implements TenantRegistry {
 class MemoryTenantRegistry implements TenantRegistry {
   final _map = <String, String>{};
   Tenant? active;
+
+  @override
+  bool isKnown(String key) => _map.containsKey(key);
+
+  @override
+  void adopt(String key, {required String fromKey}) {
+    final from = _map[fromKey];
+    if (from != null && !_map.containsKey(key)) _map[key] = from;
+  }
 
   @override
   Tenant resolve(String key) {

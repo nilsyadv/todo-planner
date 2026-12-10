@@ -49,44 +49,53 @@ void main() {
   });
   tearDown(() => db.close());
 
-  test('first run backs up, then waits two hours', () async {
+  test('backing up keeps exactly one file in the cloud', () async {
     final s = service();
-    expect(await s.runIfDue(), isTrue);
+    expect(await s.backupNow(force: true), isTrue);
     expect(gateway.files, hasLength(1));
+    final first = gateway.files.keys.single;
 
-    now = now.add(const Duration(hours: 1, minutes: 59));
-    expect(await s.runIfDue(), isFalse);
-    expect(gateway.files, hasLength(1));
-
-    now = now.add(const Duration(minutes: 2));
-    expect(await s.runIfDue(), isTrue);
-    expect(gateway.files, hasLength(2));
+    expect(await s.backupNow(force: true), isTrue);
+    expect(gateway.files, hasLength(1), reason: 'the older one is replaced');
+    expect(gateway.files.keys.single, isNot(first));
+    expect(gateway.deleted, contains(first));
   });
 
-  test('does nothing when no cloud is connected or set up', () async {
+  test('leaving again within a minute does not upload again', () async {
+    final s = service();
+    expect(await s.backupNow(), isTrue);
+    now = now.add(const Duration(seconds: 30));
+    expect(await s.backupNow(), isFalse);
+    now = now.add(AutoBackupService.attemptGap);
+    expect(await s.backupNow(), isTrue);
+  });
+
+  test('sign-out backs up even right after a backup', () async {
+    final s = service();
+    expect(await s.backupNow(), isTrue);
+    expect(await s.backupNow(force: true), isTrue);
+  });
+
+  test('does nothing when no cloud account or set up', () async {
     gateway.email = null;
-    expect(await service().runIfDue(), isFalse);
+    expect(await service().backupNow(), isFalse);
     gateway.email = 'me@example.com';
     gateway.isConfigured = false;
-    expect(await service().runIfDue(), isFalse);
+    expect(await service().backupNow(force: true), isFalse);
     expect(gateway.files, isEmpty);
   });
 
-  test('a failure is remembered and retried at the next check', () async {
+  test('a failure is remembered and never thrown', () async {
     gateway.uploadError = const DriveException(
       'No connection to Google Drive.',
     );
     final s = service();
-    expect(await s.runIfDue(), isFalse);
+    expect(await s.backupNow(force: true), isFalse);
     expect(store.err, contains('No connection'));
     expect(store.ok, isNull);
 
-    // Too soon: no new attempt (Google's popup must not reopen in a loop).
     gateway.uploadError = null;
-    expect(await s.runIfDue(), isFalse);
-
-    now = now.add(AutoBackupService.attemptGap);
-    expect(await s.runIfDue(), isTrue);
+    expect(await s.backupNow(force: true), isTrue);
     expect(store.err, isNull);
   });
 }

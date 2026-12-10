@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -63,43 +64,53 @@ class AppDrawer extends ConsumerWidget {
               child: Column(
                 children: [
                   const SizedBox(height: 8),
-                  branch(0, Icons.checklist, Icons.checklist, 'Tasks'),
+                  branch(
+                    0,
+                    CupertinoIcons.checkmark_circle,
+                    CupertinoIcons.checkmark_circle_fill,
+                    'Tasks',
+                  ),
                   branch(
                     1,
-                    Icons.calendar_month_outlined,
-                    Icons.calendar_month,
+                    CupertinoIcons.calendar,
+                    CupertinoIcons.calendar,
                     'Calendar',
                   ),
                   branch(
                     2,
-                    Icons.insights_outlined,
-                    Icons.insights,
+                    CupertinoIcons.chart_bar_alt_fill,
+                    CupertinoIcons.chart_bar_alt_fill,
                     'Progress',
                   ),
-                  route(
-                    Icons.local_fire_department_outlined,
-                    'Habits',
-                    '/habits',
-                  ),
-                  route(Icons.sticky_note_2_outlined, 'Notes', '/notes'),
-                  route(Icons.self_improvement, 'Focus clock', '/focus'),
-                  route(Icons.timer_outlined, 'Pomodoro', '/pomodoro'),
+                  route(CupertinoIcons.flame, 'Habits', '/habits'),
+                  route(CupertinoIcons.doc_text, 'Notes', '/notes'),
+                  route(CupertinoIcons.creditcard, 'Money', '/money'),
+                  route(CupertinoIcons.moon_stars, 'Focus clock', '/focus'),
+                  route(CupertinoIcons.timer, 'Pomodoro', '/pomodoro'),
                   const Divider(height: 24),
                   route(
-                    Icons.dashboard_customize_outlined,
+                    CupertinoIcons.square_grid_2x2,
                     'Categories & templates',
                     '/library',
                   ),
-                  route(Icons.backup_outlined, 'Backup & restore', '/backup'),
-                  route(Icons.delete_outline, 'Recently deleted', '/trash'),
-                  route(Icons.settings_outlined, 'Settings', '/settings'),
-                  route(Icons.palette_outlined, 'Theme', '/theme'),
-                  route(Icons.support_agent, 'Help & contact', '/contact'),
-                  route(Icons.info_outline, 'About', '/about'),
+                  route(
+                    CupertinoIcons.cloud_upload,
+                    'Backup & restore',
+                    '/backup',
+                  ),
+                  route(CupertinoIcons.trash, 'Recently deleted', '/trash'),
+                  route(CupertinoIcons.gear, 'Settings', '/settings'),
+                  route(CupertinoIcons.paintbrush, 'Theme', '/theme'),
+                  route(
+                    CupertinoIcons.question_circle,
+                    'Help & contact',
+                    '/contact',
+                  ),
+                  route(CupertinoIcons.info_circle, 'About', '/about'),
                   if (account != null) ...[
                     const Divider(height: 24),
                     ListTile(
-                      leading: const Icon(Icons.logout),
+                      leading: const Icon(CupertinoIcons.square_arrow_right),
                       title: Text(
                         account.provider == AuthProvider.local
                             ? 'Sign in or sign up'

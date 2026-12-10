@@ -21,6 +21,14 @@ class MemoryAccountStore implements AccountStore {
 
   @override
   Future<void> save(Account? a) async => account = a;
+
+  Account? last;
+
+  @override
+  Future<Account?> loadLast() async => last;
+
+  @override
+  Future<void> saveLast(Account? a) async => last = a;
 }
 
 class FakeAuthGateway implements AuthGateway {

@@ -264,7 +264,7 @@ final class AuthControllerProvider
   AuthController create() => AuthController();
 }
 
-String _$authControllerHash() => r'095d50fef48c88530fb6c0c25d7ad24e98c0537b';
+String _$authControllerHash() => r'f2230998f9fbe38dfcf00e44e51059dfe13053f7';
 
 /// The signed-in account (null = signed out). Loading while the saved account
 /// is read at start.
@@ -280,6 +280,103 @@ abstract class _$AuthController extends $AsyncNotifier<Account?> {
             as $ClassProviderElement<
               AnyNotifier<AsyncValue<Account?>, Account?>,
               AsyncValue<Account?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Who signed in last on this device (offered for a quick unlock at login).
+
+@ProviderFor(lastAccount)
+final lastAccountProvider = LastAccountProvider._();
+
+/// Who signed in last on this device (offered for a quick unlock at login).
+
+final class LastAccountProvider
+    extends
+        $FunctionalProvider<AsyncValue<Account?>, Account?, FutureOr<Account?>>
+    with $FutureModifier<Account?>, $FutureProvider<Account?> {
+  /// Who signed in last on this device (offered for a quick unlock at login).
+  LastAccountProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'lastAccountProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$lastAccountHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Account?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Account?> create(Ref ref) {
+    return lastAccount(ref);
+  }
+}
+
+String _$lastAccountHash() => r'822ce513fa2da986b3c119649b604872c064c44d';
+
+/// A first sign-in waiting for the person to create their account.
+
+@ProviderFor(PendingSignup)
+final pendingSignupProvider = PendingSignupProvider._();
+
+/// A first sign-in waiting for the person to create their account.
+final class PendingSignupProvider
+    extends $NotifierProvider<PendingSignup, Account?> {
+  /// A first sign-in waiting for the person to create their account.
+  PendingSignupProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pendingSignupProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pendingSignupHash();
+
+  @$internal
+  @override
+  PendingSignup create() => PendingSignup();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Account? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Account?>(value),
+    );
+  }
+}
+
+String _$pendingSignupHash() => r'5cdfd957fb83f8f606fb566942ce91b486bab68e';
+
+/// A first sign-in waiting for the person to create their account.
+
+abstract class _$PendingSignup extends $Notifier<Account?> {
+  Account? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<Account?, Account?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Account?, Account?>,
+              Account?,
               Object?,
               Object?
             >;

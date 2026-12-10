@@ -4,13 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/diagnostics/error_reporting.dart';
 import 'core/providers/local_zone_provider.dart';
 import 'core/tenancy/tenant.dart';
 import 'core/tenancy/tenant_providers.dart';
 import 'core/time/local_zone.dart';
 import 'features/widget/data/widget_background.dart';
 
-Future<void> main() async {
+Future<void> main() => runGuarded(_start);
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Switching user opens their database file while the previous one closes a
   // moment later: two files, so drift's "same executor" warning is noise.
