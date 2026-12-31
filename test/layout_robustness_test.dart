@@ -3,15 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/drawer_nav.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/core/widgets/popup.dart';
 import 'package:planner/features/focus_blocking/domain/focus_block.dart';
+import 'package:planner/features/goals/data/drift_goal_repository.dart';
+import 'package:planner/features/goals/domain/goal.dart';
 import 'package:planner/features/habits/data/drift_habit_repository.dart';
 import 'package:planner/features/planner/domain/ai_plan.dart';
 import 'package:planner/features/planner/domain/planner_settings.dart';
+import 'package:planner/features/focus/data/drift_focus_repository.dart';
+import 'package:planner/features/habits/domain/habit.dart' show dayKey;
 import 'package:planner/features/money/data/drift_money_repository.dart';
 import 'package:planner/features/money/domain/money.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/recurrence.dart';
 import 'package:planner/features/tasks/domain/task.dart';
+
+import 'package:planner/features/tasks/presentation/widgets/task_tile.dart';
 
 import 'support/test_app.dart';
 
@@ -60,6 +67,15 @@ void main() {
     }
     await tester.ensureVisible(target.first);
     await tester.pumpAndSettle();
+    // The length of a lazy list is a guess at first, so that can stop short.
+    for (
+      var i = 0;
+      i < 10 && tester.getCenter(target.first).dy > small.height - 30;
+      i++
+    ) {
+      await tester.drag(scrollableOf(), const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(target.first);
     await tester.pumpAndSettle();
   }
@@ -68,17 +84,7 @@ void main() {
       openFromDrawer(tester, item);
 
   Future<void> tab(WidgetTester tester, String label) async {
-    final name = label == 'Mine' ? 'Progress' : label;
-    await tester.tap(find.byTooltip('Menu').first);
-    await tester.pumpAndSettle();
-    final item = find.descendant(
-      of: find.byType(Drawer),
-      matching: find.text(name),
-    );
-    await tester.ensureVisible(item);
-    await tester.pumpAndSettle();
-    await tester.tap(item);
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, label);
   }
 
   /// Scrolls the first scrollable to its end in steps, pumping each.
@@ -93,6 +99,16 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
     }
+    await tester.pumpAndSettle();
+  }
+
+  /// Page headers scroll with the page: brings them back.
+  Future<void> toTop(WidgetTester tester) async {
+    await tester.drag(
+      _vertical.first,
+      const Offset(0, 5000),
+      warnIfMissed: false,
+    );
     await tester.pumpAndSettle();
   }
 
@@ -134,26 +150,19 @@ void main() {
     return a;
   }
 
-  testWidgets('task list, search, menu, empty state', (tester) async {
+  testWidgets('today and search', (tester) async {
     final a = await app(tester);
     await scrollThrough(tester);
-    // The header scrolls with the list: bring it back.
     await tester.drag(
       _vertical.first,
       const Offset(0, 3000),
       warnIfMissed: false,
     );
     await tester.pumpAndSettle();
+    await searchTasks(tester);
+    expect(find.text('3 open tasks'), findsOneWidget);
+    await scrollThrough(tester);
     await a.shutDown(tester);
-
-    final empty = await app(tester, seed: false);
-    await tester.scrollUntilVisible(
-      find.text('No tasks yet'),
-      300,
-      scrollable: _vertical.first,
-    );
-    expect(find.text('No tasks yet'), findsOneWidget);
-    await empty.shutDown(tester);
   });
 
   testWidgets('calendar: month, week, day', (tester) async {
@@ -189,14 +198,39 @@ void main() {
     );
     await tab(tester, 'Habits');
     await scrollThrough(tester);
+    await toTop(tester);
     await tester.tap(find.byTooltip('New habit'));
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byType(AlertDialog),
+      find.byType(Popup),
       const Offset(0, -300),
       warnIfMissed: false,
     );
     await tester.pumpAndSettle();
+    await a.shutDown(tester);
+  });
+
+  testWidgets('progress: week, month, year', (tester) async {
+    final a = await app(tester);
+    await DriftHabitRepository(a.db)
+        .createHabit(name: longTitle.substring(0, 58), colorValue: 0xFF26A69A);
+    final now = DateTime.now();
+    final goals = DriftGoalRepository(a.db);
+    for (final m in [now.month - 1, now.month]) {
+      await goals.createGoal(
+        title: longTitle.substring(0, 58),
+        month: monthKey(DateTime(now.year, m)),
+        kind: GoalKind.number,
+        target: 123456,
+        unit: 'kilometres',
+      );
+    }
+    await tab(tester, 'Mine');
+    await scrollThrough(tester);
+    for (final p in ['Month', 'Year']) {
+      await tapText(tester, p);
+      await scrollThrough(tester);
+    }
     await a.shutDown(tester);
   });
 
@@ -205,11 +239,40 @@ void main() {
     await tab(tester, 'Mine');
     await tapText(tester, 'Weekly review');
     await scrollThrough(tester);
+    await toTop(tester);
     await tester.tap(find.byTooltip('Previous week'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tab(tester, 'Pomodoro');
+    await scrollThrough(tester);
+    await a.shutDown(tester);
+  });
+
+  testWidgets('pomodoro with a plan, and the focus history', (tester) async {
+    final a = await app(tester);
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final id = await DriftTaskRepository(a.db)
+        .createTask(TaskDraft(title: longTitle, dueAt: day));
+    final focus = DriftFocusRepository(a.db);
+    await focus.setPlan(id, dayKey(day), 8);
+    for (var h = 1; h < 8; h++) {
+      await focus.addSession(
+        taskId: h.isEven ? id : null,
+        startedAt: day.add(Duration(hours: h)),
+        seconds: h * 600,
+        plannedSeconds: 3000,
+      );
+    }
+    await tab(tester, 'Pomodoro');
+    await tapText(tester, 'Start');
+    await tester.pump(const Duration(seconds: 1));
+    await scrollThrough(tester);
+    await toTop(tester);
+    await tapText(tester, 'Stop and save');
+    await tapText(tester, 'See all history');
+    expect(find.text('Focus history'), findsOneWidget);
     await scrollThrough(tester);
     await a.shutDown(tester);
   });
@@ -239,17 +302,19 @@ void main() {
     final a = await app(tester);
     await openMenu(tester, 'Categories');
     await scrollThrough(tester);
+    await toTop(tester);
     await tester.tap(find.byTooltip('Add category'));
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byType(AlertDialog),
+      find.byType(Popup),
       const Offset(0, -300),
       warnIfMissed: false,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Templates'));
+    await toTop(tester);
+    await tester.tap(find.text('Templates'));
     await tester.pumpAndSettle();
     await scrollThrough(tester);
     await a.shutDown(tester);
@@ -298,20 +363,13 @@ void main() {
     await tester.tap(find.byTooltip('Add a bill'));
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byType(AlertDialog),
+      find.byType(Popup),
       const Offset(0, -300),
       warnIfMissed: false,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await a.shutDown(tester);
-  });
-
-  testWidgets('progress', (tester) async {
-    final a = await app(tester);
-    await tab(tester, 'Mine');
-    await scrollThrough(tester);
     await a.shutDown(tester);
   });
 
@@ -328,19 +386,13 @@ void main() {
 
   testWidgets('edit task with everything set', (tester) async {
     final a = await app(tester);
-    final row = find.textContaining('Prepare the quarterly');
-    // The list sits below the header: scroll until it is built.
-    for (var i = 0; i < 12 && row.evaluate().isEmpty; i++) {
-      await tester.drag(
-        find.byType(CustomScrollView).first,
-        const Offset(0, -250),
-        warnIfMissed: false,
-      );
-      await tester.pump();
-    }
-    await tester.ensureVisible(row.first);
-    await tester.pumpAndSettle();
-    await tester.tap(row.first);
+    await searchTasks(tester, 'quarterly');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TaskTile),
+        matching: find.textContaining('Prepare the quarterly'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Edit task'), findsOneWidget);
     await scrollThrough(tester);
@@ -404,8 +456,7 @@ void main() {
         {'title': 'Short'},
       ],
     });
-    await tester.tap(find.byTooltip('AI planner'));
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, 'AI planner');
     await tester.enterText(find.byType(TextField), longTitle * 3);
     await tester.pump();
     // The button is below the fold at this size: scroll the page, not the
@@ -426,8 +477,7 @@ void main() {
   testWidgets('AI planner settings sheet and error card', (tester) async {
     final a = await app(tester);
     a.plannerStore.settings = const PlannerSettings(); // not set up yet
-    await tester.tap(find.byTooltip('AI planner'));
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, 'AI planner');
     await tester.tap(find.byTooltip('AI planner settings'));
     await tester.pumpAndSettle();
     await scrollThrough(tester);

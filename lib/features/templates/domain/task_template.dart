@@ -120,7 +120,7 @@ final List<TaskTemplate> builtInTemplates = [
     color: 0xFFEF6C00,
     name: 'Work',
     description: 'A weekly rhythm: plan, clear the inbox, report.',
-    icon: IconData(0xe6f2, fontFamily: 'MaterialIcons'), // work_outline
+    icon: IconData(0xe6f4, fontFamily: 'MaterialIcons'), // work_outline
     tasks: [
       TemplateTask(
         'Plan the week',
@@ -172,7 +172,7 @@ final List<TaskTemplate> builtInTemplates = [
     color: 0xFF2E7D32,
     name: 'Study',
     description: 'Daily sessions, a weekly review and a practice test.',
-    icon: IconData(0xe559, fontFamily: 'MaterialIcons'), // school_outlined
+    icon: IconData(0xf33c, fontFamily: 'MaterialIcons'), // school_outlined
     tasks: [
       const TemplateTask(
         'Study session',
@@ -259,7 +259,7 @@ final List<TaskTemplate> builtInTemplates = [
     color: 0xFF1565C0,
     name: 'Travel',
     description: 'From documents to packing, spread over the weeks before.',
-    icon: IconData(0xe539, fontFamily: 'MaterialIcons'), // flight_takeoff
+    icon: IconData(0xe299, fontFamily: 'MaterialIcons'), // flight_takeoff
     tasks: [
       const TemplateTask(
         'Check passport and visa',
@@ -316,7 +316,7 @@ final List<TaskTemplate> builtInTemplates = [
     color: 0xFFC2185B,
     name: 'Birthdays',
     description: 'Never forget one: a yearly reminder plus gift steps.',
-    icon: IconData(0xe0d0, fontFamily: 'MaterialIcons'), // cake_outlined
+    icon: IconData(0xef0f, fontFamily: 'MaterialIcons'), // cake_outlined
     tasks: [
       const TemplateTask(
         'Birthday: (name)',
@@ -350,7 +350,7 @@ final List<TaskTemplate> builtInTemplates = [
     color: 0xFF6A1B9A,
     name: 'Wishlist',
     description: 'Things you want, without dates. Add links and prices.',
-    icon: IconData(0xe87e, fontFamily: 'MaterialIcons'), // favorite_border
+    icon: IconData(0xe25c, fontFamily: 'MaterialIcons'), // favorite_border
     tasks: [
       const TemplateTask(
         'A book to read',

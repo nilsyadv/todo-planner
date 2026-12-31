@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/features/onboarding/domain/tour_pages.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/task.dart';
@@ -44,7 +45,7 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(app.settingsStore.settings.tourSeen, isTrue);
-    expect(find.textContaining("What's up"), findsOneWidget, reason: 'home');
+    expect(find.byType(HomeScreen), findsOneWidget, reason: 'home');
     await app.shutDown(tester);
   });
 
@@ -64,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.settingsStore.settings.tourSeen, isTrue);
     expect(find.text('Welcome to TODO Planner'), findsNothing);
-    expect(find.textContaining("What's up"), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await app.shutDown(tester);
   });
 

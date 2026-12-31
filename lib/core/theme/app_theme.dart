@@ -10,7 +10,11 @@ class AppTheme {
   static ThemeData light([AppThemeOption? t, AppSettings? s]) =>
       _build(t?.forceDark == true ? Brightness.dark : Brightness.light, t, s);
   static ThemeData dark([AppThemeOption? t, AppSettings? s]) =>
-      _build(Brightness.dark, t, s);
+      _build(t?.forceLight == true ? Brightness.light : Brightness.dark, t, s);
+
+  /// Off in tests (test/flutter_test_config.dart): a theme's own Google font
+  /// would be fetched from the network there.
+  static bool themeFonts = true;
 
   /// Black and lime, like the Sendcircle template: black buttons and text on
   /// white, lime for highlights (and the reverse in the dark).
@@ -91,6 +95,88 @@ class AppTheme {
           );
   }
 
+  /// Glass: deep indigo ink and an orange accent on periwinkle (white ink on
+  /// a deep night-blue in the dark).
+  static ColorScheme _glass(Brightness b) {
+    const indigo = Color(0xFF5B4FCF);
+    const orange = Color(0xFFF08A4B);
+    final base = ColorScheme.fromSeed(seedColor: indigo, brightness: b);
+    return b == Brightness.light
+        ? base.copyWith(
+            primary: indigo,
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFDCD8FF),
+            onPrimaryContainer: const Color(0xFF241C7A),
+            secondary: orange,
+            onSecondary: Colors.white,
+            secondaryContainer: const Color(0xFFDCD8FF),
+            onSecondaryContainer: const Color(0xFF241C7A),
+            tertiary: const Color(0xFF3F8CE0),
+            tertiaryContainer: const Color(0xFFD6E8FF),
+            onTertiaryContainer: const Color(0xFF0E3A6A),
+            surface: const Color(0xFFEEF0FF),
+            onSurface: const Color(0xFF1E1B3A),
+            onSurfaceVariant: const Color(0xFF5E5B7A),
+            outline: const Color(0xFFC9C7E6),
+            outlineVariant: const Color(0xFFDEDCF2),
+          )
+        : base.copyWith(
+            primary: const Color(0xFFA9A2FF),
+            onPrimary: const Color(0xFF1A1450),
+            primaryContainer: const Color(0xFF332C7A),
+            onPrimaryContainer: const Color(0xFFE2DFFF),
+            secondary: const Color(0xFFFFA877),
+            onSecondary: const Color(0xFF3A1A06),
+            // Selected chips / segments: lavender glass, not muddy orange.
+            secondaryContainer: const Color(0xFF3F3896),
+            onSecondaryContainer: const Color(0xFFE8E5FF),
+            tertiary: const Color(0xFF8CC4FF),
+            tertiaryContainer: const Color(0xFF1B3E66),
+            onTertiaryContainer: const Color(0xFFD6E8FF),
+            surface: const Color(0xFF14143A),
+            onSurface: const Color(0xFFECEAFF),
+            onSurfaceVariant: const Color(0xFFADA9D6),
+            outline: const Color(0xFF3E3A6E),
+            outlineVariant: const Color(0xFF2E2A5A),
+          );
+  }
+
+  /// Daylight: navy ink and buttons on near-white, lime for "done",
+  /// periwinkle for "upcoming", red for "late" (light only).
+  static ColorScheme _daylight(Brightness b) {
+    const navy = Color(0xFF151A3B);
+    final base = ColorScheme.fromSeed(seedColor: navy, brightness: b);
+    return base.copyWith(
+      primary: navy,
+      onPrimary: Colors.white,
+      primaryContainer: const Color(0xFFE9EBFA),
+      onPrimaryContainer: navy,
+      secondary: const Color(0xFFC5E36A),
+      onSecondary: navy,
+      // Tonal buttons and selected chips: a quiet grey-lavender pill.
+      secondaryContainer: const Color(0xFFEEF0F6),
+      onSecondaryContainer: navy,
+      tertiary: const Color(0xFF7C8CF2),
+      onTertiary: Colors.white,
+      tertiaryContainer: const Color(0xFFE6E9FD),
+      onTertiaryContainer: const Color(0xFF2B357A),
+      error: const Color(0xFFE5484D),
+      onError: Colors.white,
+      errorContainer: const Color(0xFFFDECEC),
+      onErrorContainer: const Color(0xFF9A1C20),
+      surface: const Color(0xFFF7F8FB),
+      onSurface: const Color(0xFF14182F),
+      onSurfaceVariant: const Color(0xFF6A6E85),
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: const Color(0xFFF7F8FB),
+      surfaceContainer: const Color(0xFFF1F2F7),
+      surfaceContainerHigh: const Color(0xFFECEEF4),
+      surfaceContainerHighest: const Color(0xFFE6E8F0),
+      outline: const Color(0xFFDDE0EA),
+      outlineVariant: const Color(0xFFECEEF3),
+    );
+  }
+
   /// Eye-comfort scheme: muted tones from the theme's hue, text that is soft
   /// (never pure black or white) but still passes contrast.
   static ColorScheme _calm(Color seed, Brightness b) {
@@ -141,8 +227,14 @@ class AppTheme {
     final flat = t.motif == WallpaperMotif.plain;
     final frost = t.motif == WallpaperMotif.frost;
     final calm = t.motif == WallpaperMotif.calm;
-    final scheme = flat
+    final glass = t.motif == WallpaperMotif.glass;
+    final daylight = t.motif == WallpaperMotif.daylight;
+    final scheme = daylight
+        ? _daylight(brightness)
+        : flat
         ? _sendcircle(brightness)
+        : glass
+        ? _glass(brightness)
         : frost
         ? _frost(brightness)
         : calm
@@ -156,24 +248,26 @@ class AppTheme {
     );
     final dark = brightness == Brightness.dark;
     final base = ThemeData(brightness: brightness, colorScheme: scheme);
-    final family = settings?.fontFamily ?? t.font;
+    final family = settings?.fontFamily ?? (themeFonts ? t.font : null);
     // Text on the accent (FAB): dark on light accents, white on dark ones.
     final onAccent =
         ThemeData.estimateBrightnessForColor(wall.accent) == Brightness.dark
         ? Colors.white
         : const Color(0xFF111111);
     final pill = StadiumBorder();
+    final body = _text(
+      family == null
+          ? base.textTheme
+          : GoogleFonts.getTextTheme(family, base.textTheme),
+    );
+    // Titles, buttons and chips take the person's font too: a bare TextStyle
+    // would fall back to the system font.
+    TextStyle label(FontWeight weight) =>
+        (body.labelLarge ?? const TextStyle()).copyWith(fontWeight: weight);
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      textTheme: _display(
-        _text(
-          family == null
-              ? base.textTheme
-              : GoogleFonts.getTextTheme(family, base.textTheme),
-        ),
-        t.displayFont,
-      ),
+      textTheme: _display(body, t.displayFont),
       extensions: [wall],
       // iOS feel on every device: pages slide in from the right with the
       // old page moving back a little, and swiping from the left edge goes
@@ -195,7 +289,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        titleTextStyle: TextStyle(
+        titleTextStyle: (body.titleLarge ?? const TextStyle()).copyWith(
           color: scheme.onSurface,
           fontSize: 26,
           fontWeight: FontWeight.w800,
@@ -233,10 +327,7 @@ class AppTheme {
           shape: pill,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
-          ),
+          textStyle: label(FontWeight.w700).copyWith(letterSpacing: -0.1),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -245,21 +336,62 @@ class AppTheme {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           side: BorderSide(color: scheme.outline),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: label(FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           shape: pill,
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          textStyle: label(FontWeight.w600),
         ),
       ),
-      chipTheme: ChipThemeData(
-        shape: pill,
-        side: BorderSide(
-          color: wall.cardBorder ?? scheme.outline.withValues(alpha: 0.5),
-        ),
-      ),
+      chipTheme: daylight
+          ? ChipThemeData(
+              shape: pill,
+              side: BorderSide.none,
+              backgroundColor: Colors.white.withValues(alpha: 0.85),
+              selectedColor: scheme.primary,
+              secondarySelectedColor: scheme.primary,
+              checkmarkColor: scheme.onPrimary,
+              labelStyle: label(FontWeight.w500).copyWith(
+                color: WidgetStateColor.resolveWith(
+                  (s) => s.contains(WidgetState.selected)
+                      ? scheme.onPrimary
+                      : scheme.onSurface,
+                ),
+              ),
+            )
+          : ChipThemeData(
+              shape: pill,
+              side: BorderSide(
+                color: wall.cardBorder ?? scheme.outline.withValues(alpha: 0.5),
+              ),
+            ),
+      // Daylight: every icon button is a white circle (menu, search, more).
+      iconButtonTheme: daylight
+          ? IconButtonThemeData(
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.9),
+                foregroundColor: scheme.onSurface,
+                shape: const CircleBorder(),
+                minimumSize: const Size(44, 44),
+              ),
+            )
+          : null,
+      segmentedButtonTheme: daylight
+          ? SegmentedButtonThemeData(
+              style: SegmentedButton.styleFrom(
+                backgroundColor: scheme.surfaceContainerHigh.withValues(
+                  alpha: 0.7,
+                ),
+                selectedBackgroundColor: Colors.white,
+                selectedForegroundColor: scheme.onSurface,
+                foregroundColor: scheme.onSurfaceVariant,
+                side: BorderSide.none,
+                shape: pill,
+              ),
+            )
+          : null,
       navigationBarTheme: const NavigationBarThemeData(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -269,16 +401,7 @@ class AppTheme {
         backgroundColor: flat ? scheme.surface : wall.bottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-            color:
-                wall.cardBorder ??
-                (dark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.white.withValues(alpha: 0.9)),
-          ),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: wall.bottom,

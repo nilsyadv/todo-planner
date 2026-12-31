@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/handwriting.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../domain/note.dart';
 import 'note_providers.dart';
@@ -128,15 +127,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   }
 
   Future<void> _delete() async {
+    // Undo brings back what is stored, so store the last words first.
     // Nothing saved yet and nothing typed: just leave.
-    if (_id != null || !_isEmpty) {
-      final sure = await confirmDelete(
-        context,
-        title: 'Delete this note?',
-        message: 'You can undo it right after.',
-      );
-      if (!sure || !mounted) return;
-    }
+    if (_id != null || !_isEmpty) await _save();
+    if (!mounted) return;
     final id = _id;
     _deleted = true;
     final overlay = Navigator.of(context, rootNavigator: true).context;

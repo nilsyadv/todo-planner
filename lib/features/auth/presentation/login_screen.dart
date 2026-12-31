@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/fade_slide_in.dart';
+import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/pressable.dart';
 
 import '../data/saved_login.dart' show deviceLockProvider;
@@ -69,10 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final loading = ref.watch(authControllerProvider).isLoading;
     // Reading the saved account takes a moment: no form flashes by.
     if (loading && !_busy) {
-      return const Scaffold(
-        backgroundColor: LoginColors.deep,
-        body: Center(child: CircularProgressIndicator(color: LoginColors.sand)),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final last = ref.watch(lastAccountProvider).value;
     final lockOk = ref.watch(_lockAvailableProvider).value ?? false;
@@ -88,9 +86,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       },
     );
     return Scaffold(
-      backgroundColor: LoginColors.deep,
-      body: LoginBackdrop(
-        child: LayoutBuilder(
+      // The wallpaper of the app theme is behind every page (see the router).
+      body: Builder(
+        builder: (context) => LayoutBuilder(
           builder: (context, box) {
             final wide = box.maxWidth >= 860;
             Widget scroll(Widget child, double maxWidth, double pad) =>
@@ -168,45 +166,13 @@ final _lockAvailableProvider = FutureProvider<bool>(
   (ref) => ref.read(deviceLockProvider).isAvailable(),
 );
 
-/// The login page is always the same warm dark, whatever theme the app uses:
-/// it matches the app icon.
-class LoginColors {
-  static const deep = Color(0xFF1B1511);
-  static const brown = Color(0xFF3A2D23);
-  static const sand = Color(0xFFE8C99A);
-  static const gold = Color(0xFFC49A5E);
-  static const cream = Color(0xFFF6EBD9);
-  static const muted = Color(0xFFB9A892);
-}
-
-/// Warm gradient with a soft glow behind the dial.
-class LoginBackdrop extends StatelessWidget {
-  const LoginBackdrop({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF4A3A2E), LoginColors.brown, LoginColors.deep],
-          stops: [0, 0.35, 1],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
 class _Title extends StatelessWidget {
   const _Title();
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -214,7 +180,7 @@ class _Title extends StatelessWidget {
           'TODO Planner',
           textAlign: TextAlign.center,
           style: t.headlineMedium?.copyWith(
-            color: LoginColors.cream,
+            color: colors.onSurface,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.3,
           ),
@@ -223,7 +189,7 @@ class _Title extends StatelessWidget {
         Text(
           'Plan your day. Keep your focus.',
           textAlign: TextAlign.center,
-          style: t.bodyMedium?.copyWith(color: LoginColors.muted),
+          style: t.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
@@ -260,6 +226,7 @@ class _DialHeroState extends State<DialHero>
     final width = MediaQuery.sizeOf(context).width;
     final size = math.min(widget.size, width - 48);
     final icon = size * 0.40;
+    final colors = Theme.of(context).colorScheme;
     return ExcludeSemantics(
       child: SizedBox(
         width: size,
@@ -271,7 +238,11 @@ class _DialHeroState extends State<DialHero>
           builder: (context, fill, _) => AnimatedBuilder(
             animation: _c,
             builder: (context, _) => CustomPaint(
-              painter: _DialPainter(fill: fill, orbit: _c.value * 120),
+              painter: _DialPainter(
+                fill: fill,
+                orbit: _c.value * 120,
+                colors: colors,
+              ),
               child: Center(
                 child: Transform.scale(
                   scale: 0.8 + 0.2 * fill,
@@ -282,7 +253,7 @@ class _DialHeroState extends State<DialHero>
                         borderRadius: BorderRadius.circular(icon * 0.23),
                         boxShadow: [
                           BoxShadow(
-                            color: LoginColors.gold.withValues(alpha: 0.45),
+                            color: colors.tertiary.withValues(alpha: 0.45),
                             blurRadius: 36,
                           ),
                         ],
@@ -308,7 +279,9 @@ class _DialHeroState extends State<DialHero>
 }
 
 class _DialPainter extends CustomPainter {
-  _DialPainter({required this.fill, required this.orbit});
+  _DialPainter({required this.fill, required this.orbit, required this.colors});
+
+  final ColorScheme colors;
 
   /// 0..1 entrance.
   final double fill;
@@ -328,8 +301,8 @@ class _DialPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            LoginColors.gold.withValues(alpha: 0.26 * fill),
-            LoginColors.gold.withValues(alpha: 0),
+            colors.tertiary.withValues(alpha: 0.26 * fill),
+            colors.tertiary.withValues(alpha: 0),
           ],
         ).createShader(Rect.fromCircle(center: c, radius: r)),
     );
@@ -347,7 +320,7 @@ class _DialPainter extends CustomPainter {
         Paint()
           ..strokeCap = StrokeCap.round
           ..strokeWidth = big ? 2.4 : 1.4
-          ..color = (lit ? LoginColors.sand : LoginColors.cream).withValues(
+          ..color = (lit ? colors.primary : colors.onSurface).withValues(
             alpha: lit ? (big ? 0.95 : 0.6) : 0.16,
           ),
       );
@@ -365,7 +338,7 @@ class _DialPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 5
-        ..color = LoginColors.cream.withValues(alpha: 0.07),
+        ..color = colors.onSurface.withValues(alpha: 0.07),
     );
     canvas.drawArc(
       rect,
@@ -379,7 +352,7 @@ class _DialPainter extends CustomPainter {
         ..shader = SweepGradient(
           startAngle: -math.pi / 2,
           endAngle: -math.pi / 2 + 2 * math.pi * 0.72,
-          colors: const [LoginColors.gold, LoginColors.sand],
+          colors: [colors.tertiary, colors.primary],
           transform: const GradientRotation(0),
         ).createShader(rect),
     );
@@ -389,9 +362,9 @@ class _DialPainter extends CustomPainter {
     canvas.drawCircle(
       headPos,
       9,
-      Paint()..color = LoginColors.sand.withValues(alpha: 0.30 * fill),
+      Paint()..color = colors.primary.withValues(alpha: 0.30 * fill),
     );
-    canvas.drawCircle(headPos, 4.5, Paint()..color = LoginColors.cream);
+    canvas.drawCircle(headPos, 4.5, Paint()..color = colors.primary);
 
     // Three task markers orbiting at different speeds.
     const orbits = [
@@ -405,14 +378,14 @@ class _DialPainter extends CustomPainter {
       canvas.drawCircle(
         p,
         3,
-        Paint()..color = LoginColors.sand.withValues(alpha: 0.7 * fill),
+        Paint()..color = colors.primary.withValues(alpha: 0.7 * fill),
       );
     }
   }
 
   @override
   bool shouldRepaint(_DialPainter old) =>
-      old.fill != fill || old.orbit != orbit;
+      old.fill != fill || old.orbit != orbit || old.colors != colors;
 }
 
 class _FeatureList extends StatelessWidget {
@@ -421,6 +394,7 @@ class _FeatureList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     Widget point(IconData icon, String title, String sub) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -429,13 +403,11 @@ class _FeatureList extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: LoginColors.sand.withValues(alpha: 0.12),
+              color: colors.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: LoginColors.sand.withValues(alpha: 0.18),
-              ),
+              border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
             ),
-            child: Icon(icon, color: LoginColors.sand, size: 21),
+            child: Icon(icon, color: colors.primary, size: 21),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -445,13 +417,13 @@ class _FeatureList extends StatelessWidget {
                 Text(
                   title,
                   style: t.titleSmall?.copyWith(
-                    color: LoginColors.cream,
+                    color: colors.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   sub,
-                  style: t.bodySmall?.copyWith(color: LoginColors.muted),
+                  style: t.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
             ),
@@ -508,6 +480,7 @@ class _SignInCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     final person = last;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -516,13 +489,7 @@ class _SignInCard extends StatelessWidget {
         if (person != null) ...[
           Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            decoration: BoxDecoration(
-              color: LoginColors.cream.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: LoginColors.cream.withValues(alpha: 0.14),
-              ),
-            ),
+            decoration: glassDecoration(context, radius: 28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -530,23 +497,23 @@ class _SignInCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(2.5),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(
-                          colors: [LoginColors.sand, LoginColors.gold],
+                          colors: [colors.primary, colors.tertiary],
                         ),
                       ),
                       child: CircleAvatar(
                         radius: 24,
-                        backgroundColor: LoginColors.brown,
+                        backgroundColor: colors.primaryContainer,
                         foregroundImage: _photo(person),
                         child: Text(
                           (person.name.isNotEmpty ? person.name : person.email)
                               .characters
                               .first
                               .toUpperCase(),
-                          style: const TextStyle(
-                            color: LoginColors.sand,
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
                             fontWeight: FontWeight.w800,
                             fontSize: 20,
                           ),
@@ -565,7 +532,7 @@ class _SignInCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: t.titleMedium?.copyWith(
-                              color: LoginColors.cream,
+                              color: colors.onSurface,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -574,7 +541,7 @@ class _SignInCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: t.bodySmall?.copyWith(
-                              color: LoginColors.muted,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -585,20 +552,17 @@ class _SignInCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 _PillButton(
                   label: 'Unlock with fingerprint or face',
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.fingerprint,
                     size: 28,
-                    color: LoginColors.deep,
+                    color: colors.onPrimary,
                   ),
-                  style: _PillStyle.gold,
+                  filled: true,
                   busy: busy,
                   onTap: onQuick,
                 ),
                 TextButton(
                   onPressed: busy ? null : onNotYou,
-                  style: TextButton.styleFrom(
-                    foregroundColor: LoginColors.sand,
-                  ),
                   child: const Text('Not you? Use another account'),
                 ),
               ],
@@ -607,23 +571,15 @@ class _SignInCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(
-                child: Divider(
-                  color: LoginColors.cream.withValues(alpha: 0.15),
-                ),
-              ),
+              Expanded(child: Divider(color: colors.outlineVariant)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
                   'or',
-                  style: t.bodySmall?.copyWith(color: LoginColors.muted),
+                  style: t.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ),
-              Expanded(
-                child: Divider(
-                  color: LoginColors.cream.withValues(alpha: 0.15),
-                ),
-              ),
+              Expanded(child: Divider(color: colors.outlineVariant)),
             ],
           ),
           const SizedBox(height: 16),
@@ -631,7 +587,7 @@ class _SignInCard extends StatelessWidget {
         _PillButton(
           label: 'Continue with Google',
           leading: const _GoogleG(),
-          style: person == null ? _PillStyle.cream : _PillStyle.glass,
+          filled: person == null,
           busy: busy && person == null,
           onTap: onGoogle,
         ),
@@ -640,13 +596,13 @@ class _SignInCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFE57373).withValues(alpha: 0.16),
+              color: colors.errorContainer,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
               error!,
               textAlign: TextAlign.center,
-              style: t.bodySmall?.copyWith(color: const Color(0xFFFFB4AB)),
+              style: t.bodySmall?.copyWith(color: colors.onErrorContainer),
             ),
           ),
         ],
@@ -654,17 +610,17 @@ class _SignInCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               CupertinoIcons.lock_shield,
               size: 14,
-              color: LoginColors.muted,
+              color: colors.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 'Your tasks stay on your device.',
                 textAlign: TextAlign.center,
-                style: t.bodySmall?.copyWith(color: LoginColors.muted),
+                style: t.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ),
           ],
@@ -681,30 +637,27 @@ class _SignInCard extends StatelessWidget {
   }
 }
 
-enum _PillStyle { gold, cream, glass }
-
-/// A full-width pill: gold (unlock), cream (main sign-in) or glass outline.
+/// A full-width pill: filled (the main action) or an outline.
 class _PillButton extends StatelessWidget {
   const _PillButton({
     required this.label,
     required this.leading,
     required this.onTap,
-    this.style = _PillStyle.glass,
+    this.filled = false,
     this.busy = false,
   });
 
   final String label;
   final Widget leading;
   final VoidCallback? onTap;
-  final _PillStyle style;
+  final bool filled;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final filled = style != _PillStyle.glass;
-    final fg = filled ? LoginColors.deep : LoginColors.cream;
-    final glow = style == _PillStyle.gold ? LoginColors.gold : LoginColors.sand;
+    final colors = Theme.of(context).colorScheme;
+    final fg = filled ? colors.onPrimary : colors.onSurface;
     return Semantics(
       button: true,
       enabled: !busy,
@@ -716,24 +669,15 @@ class _PillButton extends StatelessWidget {
             shape: StadiumBorder(
               side: filled
                   ? BorderSide.none
-                  : BorderSide(
-                      color: LoginColors.cream.withValues(alpha: 0.28),
-                    ),
+                  : BorderSide(color: colors.outlineVariant),
             ),
-            gradient: switch (style) {
-              _PillStyle.gold => const LinearGradient(
-                colors: [LoginColors.sand, LoginColors.gold],
-              ),
-              _PillStyle.cream => const LinearGradient(
-                colors: [Color(0xFFFFFBF3), LoginColors.cream],
-              ),
-              _PillStyle.glass => null,
-            },
-            color: filled ? null : LoginColors.cream.withValues(alpha: 0.06),
+            color: filled
+                ? colors.primary
+                : colors.surface.withValues(alpha: 0.5),
             shadows: filled
                 ? [
                     BoxShadow(
-                      color: glow.withValues(alpha: 0.32),
+                      color: colors.primary.withValues(alpha: 0.22),
                       blurRadius: 24,
                       offset: const Offset(0, 8),
                     ),
@@ -805,25 +749,35 @@ class _GoogleG extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      shaderCallback: (r) => const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [
-          Color(0xFFEA4335),
-          Color(0xFFFBBC05),
-          Color(0xFF34A853),
-          Color(0xFF4285F4),
-        ],
-        stops: [0.15, 0.4, 0.65, 0.9],
-      ).createShader(r),
-      child: const Text(
-        'G',
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w900,
-          fontSize: 24,
-          height: 1,
+    // On a white disc: its colours stay readable on every theme.
+    return Container(
+      width: 30,
+      height: 30,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      child: ShaderMask(
+        shaderCallback: (r) => const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            Color(0xFFEA4335),
+            Color(0xFFFBBC05),
+            Color(0xFF34A853),
+            Color(0xFF4285F4),
+          ],
+          stops: [0.15, 0.4, 0.65, 0.9],
+        ).createShader(r),
+        child: const Text(
+          'G',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 20,
+            height: 1,
+          ),
         ),
       ),
     );

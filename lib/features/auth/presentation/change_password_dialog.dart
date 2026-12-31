@@ -1,14 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../data/email_auth.dart';
 import '../domain/account.dart';
 import 'auth_providers.dart';
 
 /// Settings > Change password: the current password, then a new one.
 Future<void> showChangePasswordDialog(BuildContext context, WidgetRef ref) {
-  return showDialog<void>(
-    context: context,
+  return showPopup<void>(
+    context,
+    form: true,
     builder: (_) => const _ChangePasswordDialog(),
   );
 }
@@ -65,54 +67,45 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
       labelText: label,
       prefixIcon: const Icon(Icons.lock_outline),
     );
-    return AlertDialog(
-      scrollable: true,
-      title: Text(_done ? 'Password changed' : 'Change password'),
-      content: _done
-          ? const Text('Use the new password next time you log in.')
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _current,
-                  obscureText: true,
-                  decoration: field('Current password'),
+    return Popup(
+      title: _done ? 'Password changed' : 'Change password',
+      subtitle: _done ? 'Use the new password next time you log in.' : null,
+      closable: !_busy,
+      main: FilledButton(
+        onPressed: _busy
+            ? null
+            : (_done ? () => Navigator.pop(context) : _save),
+        child: Text(_done ? 'OK' : 'Save'),
+      ),
+      children: _done
+          ? const []
+          : [
+              TextField(
+                controller: _current,
+                obscureText: true,
+                decoration: field('Current password'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _new,
+                obscureText: true,
+                decoration: field('New password').copyWith(
+                  helperText:
+                      'At least ${EmailAuthService.minPasswordLength} '
+                      'characters',
                 ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _confirm,
+                obscureText: true,
+                decoration: field('Confirm new password'),
+              ),
+              if (_error != null) ...[
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _new,
-                  obscureText: true,
-                  decoration: field('New password').copyWith(
-                    helperText:
-                        'At least ${EmailAuthService.minPasswordLength} '
-                        'characters',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _confirm,
-                  obscureText: true,
-                  decoration: field('Confirm new password'),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: scheme.error)),
-                ],
+                Text(_error!, style: TextStyle(color: scheme.error)),
               ],
-            ),
-      actions: [
-        if (!_done)
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : (_done ? () => Navigator.pop(context) : _save),
-          child: Text(_done ? 'OK' : 'Save'),
-        ),
-      ],
+            ],
     );
   }
 }

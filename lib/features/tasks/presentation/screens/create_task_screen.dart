@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/clock_provider.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../categories/presentation/providers/category_providers.dart';
+import '../../../goals/presentation/goal_widgets.dart';
 import '../../domain/quick_add.dart';
 import '../../domain/task.dart';
 import '../providers/task_providers.dart';
@@ -16,10 +18,17 @@ import '../widgets/task_details_fields.dart';
 /// Two-step create: (1) title, (2) optional details. Title alone can be saved
 /// straight away.
 class CreateTaskScreen extends ConsumerStatefulWidget {
-  const CreateTaskScreen({super.key, this.initialDate});
+  const CreateTaskScreen({
+    super.key,
+    this.initialDate,
+    this.initialHasTime = false,
+  });
 
   /// Pre-fills the due date (no time), e.g. from the calendar's + button.
   final DateTime? initialDate;
+
+  /// [initialDate] has a time of day (a tapped hour): shown under the title.
+  final bool initialHasTime;
 
   @override
   ConsumerState<CreateTaskScreen> createState() => _CreateTaskScreenState();
@@ -66,7 +75,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
     super.initState();
     // A new task is for today unless a day was picked (or the date is
     // cleared on the details step): the home page lists today's tasks.
-    _draft = TaskDraft(dueAt: widget.initialDate ?? ref.read(todayProvider));
+    _draft = TaskDraft(
+      dueAt: widget.initialDate ?? ref.read(todayProvider),
+      hasDueTime: widget.initialHasTime,
+      reminderOffsets: widget.initialHasTime ? const [0] : const [],
+    );
   }
 
   bool get _hasTitle => _title.text.trim().isNotEmpty;
@@ -130,6 +143,14 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _save(),
           ),
+          if (_draft.hasDueTime && _parsed.dueAt == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                DateFormat("EEE, MMM d 'at' h:mm a").format(_draft.dueAt!),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
           if (_understand && !_parsed.isEmpty) ...[
             Wrap(
               spacing: 8,
@@ -190,6 +211,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
           categories: categories,
           onChanged: (d) => setState(() => _draft = d),
         ),
+        GoalPicker(draft: _draft, onChanged: (d) => setState(() => _draft = d)),
         const SizedBox(height: 16),
         SubtaskEditor(
           items: items,

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/daylog/domain/day_log.dart';
+import '../../features/daylog/presentation/day_log_providers.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/settings/domain/app_settings.dart';
 import '../../features/settings/presentation/settings_providers.dart';
@@ -61,19 +63,37 @@ Future<void> syncNotifications(
   List<Task> tasks,
   AppSettings settings, {
   DateTime? now,
+  DayLog? water,
 }) async {
+  final at = now ?? DateTime.now();
   await scheduler.sync(tasks);
-  await scheduler.syncSummaries(
-    planDailySummaries(
+  await scheduler.syncSummaries([
+    ...planDailySummaries(
       tasks: tasks,
-      now: now ?? DateTime.now(),
+      now: at,
       morning: settings.summaryMorning,
       morningMinutes: settings.summaryMorningMinutes,
       evening: settings.summaryEvening,
       eveningMinutes: settings.summaryEveningMinutes,
     ),
-  );
+    // Water alerts share the summary channel and id range.
+    if (water != null)
+      for (final (i, a) in planWaterAlerts(
+        now: at,
+        glasses: water.water,
+        goal: water.waterGoal,
+      ).indexed)
+        SummaryNotification(
+          id: waterAlertIdBase + i,
+          at: a.at,
+          title: a.title,
+          body: a.body,
+        ),
+  ]);
 }
+
+/// Water alerts use summary ids from here (summaries use the first ~20).
+const waterAlertIdBase = summaryIdBase + 60;
 
 /// Keeps scheduled notifications in line with the tasks. Watched once at the
 /// app root.
@@ -98,10 +118,25 @@ Future<void> reminderSync(Ref ref) async {
   AppSettings settings() =>
       ref.read(appSettingsControllerProvider).value ?? const AppSettings();
 
+  // Today's water, for the 7 PM "drink more" alert.
+  DayLog? water() => ref.read(todayLogProvider).value;
+  ref.listen(todayLogProvider, (prev, next) {
+    final a = prev?.value, b = next.value;
+    if (b == null || (a?.water == b.water && a?.waterGoal == b.waterGoal)) {
+      return;
+    }
+    final tasks = ref.read(allTasksProvider).value;
+    if (tasks != null && signedIn()) {
+      unawaited(syncNotifications(scheduler, tasks, settings(), water: b));
+    }
+  });
+
   ref.listen(allTasksProvider, (_, next) {
     final tasks = next.value;
     if (tasks != null && signedIn()) {
-      unawaited(syncNotifications(scheduler, tasks, settings()));
+      unawaited(
+        syncNotifications(scheduler, tasks, settings(), water: water()),
+      );
     }
   }, fireImmediately: true);
 
@@ -126,7 +161,9 @@ Future<void> reminderSync(Ref ref) async {
     }
     final tasks = ref.read(allTasksProvider).value;
     if (tasks != null && signedIn()) {
-      unawaited(syncNotifications(scheduler, tasks, settings()));
+      unawaited(
+        syncNotifications(scheduler, tasks, settings(), water: water()),
+      );
     }
   });
 
@@ -149,7 +186,9 @@ Future<void> reminderSync(Ref ref) async {
       ref.invalidate(reminderPermissionsProvider);
       final tasks = ref.read(allTasksProvider).value;
       if (tasks != null && signedIn()) {
-        unawaited(syncNotifications(scheduler, tasks, settings()));
+        unawaited(
+          syncNotifications(scheduler, tasks, settings(), water: water()),
+        );
       }
     },
   );

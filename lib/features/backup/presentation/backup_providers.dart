@@ -11,11 +11,13 @@ import '../../../core/tenancy/tenant_providers.dart';
 import '../../auth/domain/account.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../settings/presentation/settings_providers.dart';
+import '../../attachments/presentation/attachment_providers.dart';
 import '../data/auto_backup.dart';
 import '../data/backup_file_gateway.dart';
 import '../data/backup_service.dart';
 import '../data/drive_backup_service.dart';
 import '../data/drive_gateway.dart';
+import '../data/offload.dart';
 import '../data/onedrive_gateway.dart';
 import '../data/safety_copy_store.dart';
 
@@ -64,6 +66,56 @@ AutoBackupService autoBackupService(Ref ref) => AutoBackupService(
   backup: ref.watch(driveBackupServiceProvider),
   store: ref.watch(autoBackupStoreProvider),
 );
+
+@Riverpod(keepAlive: true)
+OffloadStore offloadStore(Ref ref) => PrefsOffloadStore(
+  prefix: ref.watch(currentTenantProvider)?.prefix ?? 'u.none.',
+);
+
+/// Offloads this device's data to the cloud on sign-out and restores it on
+/// login (only for an account with a cloud: Google here).
+@Riverpod(keepAlive: true)
+OffloadService offloadService(Ref ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final files = ref.watch(attachmentFilesProvider);
+  return OffloadService(
+    backup: ref.watch(driveBackupServiceProvider),
+    service: ref.watch(backupServiceProvider),
+    flag: ref.watch(offloadStoreProvider),
+    // Delete the files the attachments point to before their rows are erased;
+    // they live outside the database so clearAll would orphan them.
+    onWipe: () async {
+      final rows = await db.select(db.attachments).get();
+      for (final r in rows) {
+        await files.delete(r.path);
+      }
+    },
+  );
+}
+
+/// Whether this device offloaded its data to the cloud on the last sign-out and
+/// so must restore before the app is usable. Cheap (reads a flag). The gate
+/// shows the app while this is loading or false, so a normal login never waits.
+@riverpod
+Future<bool> deviceOffloaded(Ref ref) async {
+  final account = ref.watch(authControllerProvider).value;
+  if (account == null || account.provider != AuthProvider.google) return false;
+  return ref.watch(offloadStoreProvider).isOffloaded();
+}
+
+/// Completes once an offloaded device's data has been fetched back from the
+/// cloud. Throws if it cannot (offline, cloud copy missing) — the gate then
+/// keeps the person out of the (empty) app and offers a retry. Watched by the
+/// restore gate only when [deviceOffloadedProvider] is true.
+///
+/// Depends on authController and offloadService; authController depends on
+/// neither, so there is no cycle (unlike reading offload from AuthController).
+@riverpod
+Future<void> appDataReady(Ref ref) async {
+  final account = ref.watch(authControllerProvider).value;
+  if (account == null || account.provider != AuthProvider.google) return;
+  await ref.read(offloadServiceProvider).restoreOnLogin();
+}
 
 /// Backs up when the app is closed or sent to the background (if the
 /// setting is on). Watched once at the app root.

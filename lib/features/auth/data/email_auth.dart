@@ -19,12 +19,20 @@ class EmailCredential {
     this.resetHash,
     this.resetExpiresMs,
     this.resetPending = false,
+    this.failures = 0,
+    this.lockedUntilMs,
   });
 
   final String name;
   final String salt; // base64
   final String hash; // base64
   final int iterations;
+
+  /// Wrong-password attempts since the last success, and the time (epoch ms)
+  /// until which login is locked. Persisted so the throttle survives an app
+  /// restart (an in-memory counter is reset just by relaunching).
+  final int failures;
+  final int? lockedUntilMs;
 
   /// A temporary password (emailed after "Forgot password?"): its own salt and
   /// hash, valid until [resetExpiresMs]. The normal password keeps working.
@@ -46,6 +54,9 @@ class EmailCredential {
     int? resetExpiresMs,
     bool clearReset = false,
     bool? resetPending,
+    int? failures,
+    int? lockedUntilMs,
+    bool clearLock = false,
   }) => EmailCredential(
     name: name ?? this.name,
     salt: salt ?? this.salt,
@@ -55,6 +66,8 @@ class EmailCredential {
     resetHash: clearReset ? null : (resetHash ?? this.resetHash),
     resetExpiresMs: clearReset ? null : (resetExpiresMs ?? this.resetExpiresMs),
     resetPending: clearReset ? false : (resetPending ?? this.resetPending),
+    failures: clearLock ? 0 : (failures ?? this.failures),
+    lockedUntilMs: clearLock ? null : (lockedUntilMs ?? this.lockedUntilMs),
   );
 
   /// Same credential without the (spent) temporary password.
@@ -64,6 +77,8 @@ class EmailCredential {
     hash: hash,
     iterations: iterations,
     resetPending: resetPending,
+    failures: failures,
+    lockedUntilMs: lockedUntilMs,
   );
 
   Map<String, Object> toJson() => {
@@ -75,6 +90,8 @@ class EmailCredential {
     'resetHash': ?resetHash,
     'resetExpiresMs': ?resetExpiresMs,
     if (resetPending) 'resetPending': true,
+    if (failures != 0) 'failures': failures,
+    'lockedUntilMs': ?lockedUntilMs,
   };
 
   static EmailCredential? fromJson(Object? j) {
@@ -89,6 +106,8 @@ class EmailCredential {
       resetHash: j['resetHash'] as String?,
       resetExpiresMs: (j['resetExpiresMs'] as num?)?.toInt(),
       resetPending: j['resetPending'] == true,
+      failures: (j['failures'] as num?)?.toInt() ?? 0,
+      lockedUntilMs: (j['lockedUntilMs'] as num?)?.toInt(),
     );
   }
 }
@@ -130,7 +149,7 @@ class EmailAuthService {
   EmailAuthService(
     this._store, {
     Random? random,
-    this.iterations = 20000,
+    this.iterations = 210000,
     DateTime Function()? clock,
   }) : _random = random ?? Random.secure(),
        _now = clock ?? DateTime.now;
@@ -142,10 +161,15 @@ class EmailAuthService {
 
   static const minPasswordLength = 8;
   static const _maxFailures = 5;
-  static const _lockFor = Duration(seconds: 30);
 
-  final _failures = <String, int>{};
-  final _lockedUntil = <String, DateTime>{};
+  /// Lock length once [_maxFailures] is reached, growing with each further
+  /// wrong try: 30 s, 60 s, 120 s … capped at 15 minutes. Persisted on the
+  /// credential, so relaunching the app does not reset it.
+  static Duration _lockFor(int failures) {
+    final steps = failures - _maxFailures; // 0 at the first lock
+    final seconds = 30 * (1 << steps.clamp(0, 16));
+    return Duration(seconds: seconds.clamp(30, 900));
+  }
 
   static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
 
@@ -199,17 +223,17 @@ class EmailAuthService {
     required String password,
   }) async {
     final address = normalizeEmail(email);
-    final until = _lockedUntil[address];
-    if (until != null && _now().isBefore(until)) {
-      final secs = until.difference(_now()).inSeconds + 1;
-      throw AuthException('Too many wrong tries. Wait $secs seconds.');
-    }
     final cred = await _store.read(address);
     if (cred == null) {
       throw const AuthException(
         'There is no account with this email on this device yet.',
         code: AuthException.noAccount,
       );
+    }
+    final nowMs = _now().millisecondsSinceEpoch;
+    if (cred.lockedUntilMs != null && cred.lockedUntilMs! > nowMs) {
+      final secs = ((cred.lockedUntilMs! - nowMs) / 1000).ceil();
+      throw AuthException('Too many wrong tries. Wait $secs seconds.');
     }
     final expected = base64Decode(cred.hash);
     final actual = _hash(password, base64Decode(cred.salt), cred.iterations);
@@ -225,18 +249,19 @@ class EmailAuthService {
       usedTemporary = ok;
     }
     if (!ok) {
-      final n = (_failures[address] ?? 0) + 1;
-      _failures[address] = n;
-      if (n >= _maxFailures) {
-        _failures[address] = 0;
-        _lockedUntil[address] = _now().add(_lockFor);
-      }
+      final n = cred.failures + 1;
+      final locked = n >= _maxFailures
+          ? _now().add(_lockFor(n)).millisecondsSinceEpoch
+          : null;
+      await _store.write(
+        address,
+        cred.copyWith(failures: n, lockedUntilMs: locked),
+      );
       throw const AuthException('Wrong password.');
     }
-    _failures.remove(address);
-    _lockedUntil.remove(address);
     if (usedTemporary) {
       // One use: the temporary password is spent, a new password is required.
+      // The successful login also clears the lock counter.
       await _store.write(
         address,
         cred
@@ -245,15 +270,39 @@ class EmailAuthService {
               resetHash: null,
               resetExpiresMs: null,
               resetPending: true,
+              clearLock: true,
             )
             .copyWithoutTemp(),
       );
+    } else if (cred.failures != 0 || cred.lockedUntilMs != null) {
+      await _store.write(address, cred.copyWith(clearLock: true));
     }
     return Account(
       provider: AuthProvider.email,
       email: address,
       name: cred.name,
       needsPasswordReset: usedTemporary || cred.resetPending,
+    );
+  }
+
+  /// Restores the account for a device-unlock (biometric / screen-lock) login
+  /// without a password: the device lock is the authentication factor, and the
+  /// account already exists on this device. Throws [noAccount] when it does
+  /// not. Used by the "unlock to log in" flow so no password need be stored.
+  Future<Account> accountForSaved(String email) async {
+    final address = normalizeEmail(email);
+    final cred = await _store.read(address);
+    if (cred == null) {
+      throw const AuthException(
+        'There is no account with this email on this device yet.',
+        code: AuthException.noAccount,
+      );
+    }
+    return Account(
+      provider: AuthProvider.email,
+      email: address,
+      name: cred.name,
+      needsPasswordReset: cred.resetPending,
     );
   }
 

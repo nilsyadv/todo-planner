@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
+import '../../daylog/data/drift_day_log_repository.dart';
+import '../../habits/domain/habit.dart' show dayKey;
 import '../../../core/db/app_database.dart';
 import '../../../core/notifications/alarm_gateway.dart';
 import '../../../core/notifications/alarm_reminder_scheduler.dart';
@@ -68,7 +70,9 @@ Future<void> widgetBackgroundCallback(Uri? uri) async {
           alarmMode: () => settings.alarmMode,
         );
         await scheduler.init();
-        await syncNotifications(scheduler, tasks, settings);
+        final n = DateTime.now();
+        final water = await DriftDayLogRepository(db).watchDay(dayKey(n)).first;
+        await syncNotifications(scheduler, tasks, settings, water: water);
       } catch (e) {
         debugPrint('Reminder sync from widget failed: $e');
       }

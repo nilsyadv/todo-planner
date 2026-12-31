@@ -68,7 +68,7 @@ void main() {
         final service = BackupService(db, MemorySafetyCopyStore());
         final json = await service.exportJson();
         final decoded = jsonDecode(json) as Map<String, dynamic>;
-        expect(decoded['schemaVersion'], 4);
+        expect(decoded['schemaVersion'], 9);
         expect((decoded['tables'] as Map)['notes'], hasLength(1));
 
         // Restore into an empty database.
@@ -133,8 +133,6 @@ void main() {
       expect(find.text('Build a flip clock'), findsOneWidget);
 
       // Search.
-      await tester.tap(find.byTooltip('Search notes'));
-      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Search notes'),
         'zzz',
@@ -152,18 +150,9 @@ void main() {
       await tester.tap(find.text('Ideas'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Delete note'));
+      // No question first: Undo brings it back.
       await tester.pumpAndSettle();
-      expect(find.text('Delete this note?'), findsOneWidget, reason: 'popup');
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text('Note deleted'), findsNothing);
-      await tester.tap(find.byTooltip('Delete note'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-      // Not pumpAndSettle: it would run the popup's 4 s countdown to the end.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('Note deleted'), findsOneWidget, reason: 'popup');
+      expect(find.text('Note deleted'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text('Ideas'), findsNothing);
       await tester.tap(find.text('Undo'));
@@ -186,16 +175,31 @@ void main() {
       expect(find.text('Pin to top'), findsOneWidget);
       await tester.tap(find.text('Pin to top'));
       await tester.pumpAndSettle();
-      expect(find.text('PINNED'), findsOneWidget);
+      expect(find.text('Pinned'), findsOneWidget);
 
       await tester.longPress(find.text('Hold me'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete').last);
       await tester.pumpAndSettle();
-      expect(find.text('Delete this note?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-      await tester.pumpAndSettle();
       expect(find.text('Hold me'), findsNothing);
+      await app.shutDown(tester);
+    });
+
+    testWidgets('a note deleted before it was saved comes back with Undo', (
+      tester,
+    ) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Notes');
+      await tester.tap(find.byTooltip('New note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Just typed');
+      await tester.tap(find.byTooltip('Delete note'));
+      await tester.pumpAndSettle();
+      expect(find.text('Just typed'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Just typed'), findsOneWidget);
       await app.shutDown(tester);
     });
 
@@ -218,8 +222,31 @@ void main() {
       await repo.createNote(title: 'Important', isPinned: true);
       await app.pump(tester);
       await openFromDrawer(tester, 'Notes');
-      expect(find.text('PINNED'), findsOneWidget);
-      expect(find.text('OTHERS'), findsOneWidget);
+      expect(find.text('Pinned'), findsOneWidget);
+      expect(find.text('Others'), findsOneWidget);
+      await app.shutDown(tester);
+    });
+
+    testWidgets('a note becomes a task without a date, with undo', (
+      tester,
+    ) async {
+      final app = TestApp();
+      await DriftNoteRepository(app.db)
+          .createNote(title: 'Call the bank', body: 'Ask about the fee');
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Notes');
+      await tester.tap(find.byTooltip('Make a task of it'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      var row = await app.db.select(app.db.tasks).getSingle();
+      expect(row.title, 'Call the bank');
+      expect(row.notes, 'Ask about the fee');
+      expect(row.dueAt, isNull);
+      expect(row.deletedAt, isNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      row = await app.db.select(app.db.tasks).getSingle();
+      expect(row.deletedAt, isNotNull);
       await app.shutDown(tester);
     });
 

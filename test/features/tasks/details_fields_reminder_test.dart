@@ -38,7 +38,7 @@ void main() {
     // The button shows the time once one is set, so find it by its icon.
     await tester.tap(find.widgetWithIcon(OutlinedButton, Icons.schedule));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.byType(FilledButton).last);
     await tester.pumpAndSettle();
   }
 

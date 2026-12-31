@@ -32,7 +32,7 @@ class BackupSummary {
 ///
 /// File format (JSON):
 /// ```
-/// { "format": "planner-backup", "schemaVersion": 4, "createdAt": "ISO-8601",
+/// { "format": "planner-backup", "schemaVersion": 9, "createdAt": "ISO-8601",
 ///   "tables": { "categories": [...], "tasks": [...], ... } }
 /// ```
 /// Rows use drift's generated JSON (DateTime = epoch millis). When the
@@ -56,6 +56,10 @@ class BackupSnapshot {
     this.moneyEntries = const [],
     this.bills = const [],
     this.billPayments = const [],
+    this.dayLogs = const [],
+    this.goals = const [],
+    this.goalLogs = const [],
+    this.focusPlans = const [],
   });
 
   final int schemaVersion;
@@ -81,11 +85,43 @@ class BackupSnapshot {
   final List<BillRow> bills;
   final List<BillPaymentRow> billPayments;
 
+  /// Added in schema v5; older backups have none.
+  final List<DayLogRow> dayLogs;
+
+  /// Added in schema v8; older backups have none.
+  final List<GoalRow> goals;
+  final List<GoalLogRow> goalLogs;
+
+  /// Added in schema v9; older backups have none.
+  final List<FocusPlanRow> focusPlans;
+
   BackupSummary get summary => BackupSummary(
     tasks: tasks.where((t) => t.deletedAt == null).length,
     categories: categories.where((c) => c.deletedAt == null).length,
     createdAt: createdAt,
   );
+
+  /// Every row the snapshot carries, soft-deleted included. Used to check a
+  /// re-downloaded backup is complete before any local data is erased.
+  int get totalRows =>
+      categories.length +
+      tasks.length +
+      subtasks.length +
+      reminders.length +
+      recurrenceExceptions.length +
+      completions.length +
+      notes.length +
+      habits.length +
+      habitLogs.length +
+      focusSessions.length +
+      attachments.length +
+      moneyEntries.length +
+      bills.length +
+      billPayments.length +
+      dayLogs.length +
+      goals.length +
+      goalLogs.length +
+      focusPlans.length;
 
   Map<String, Object?> toJson() => {
     'format': backupFormat,
@@ -108,6 +144,10 @@ class BackupSnapshot {
       'moneyEntries': [for (final r in moneyEntries) r.toJson()],
       'bills': [for (final r in bills) r.toJson()],
       'billPayments': [for (final r in billPayments) r.toJson()],
+      'dayLogs': [for (final r in dayLogs) r.toJson()],
+      'goals': [for (final r in goals) r.toJson()],
+      'goalLogs': [for (final r in goalLogs) r.toJson()],
+      'focusPlans': [for (final r in focusPlans) r.toJson()],
     },
   };
 
@@ -211,6 +251,21 @@ class BackupSnapshot {
       billPayments: tables['billPayments'] == null
           ? const []
           : rows('billPayments', BillPaymentRow.fromJson),
+      // v1-v4 backups have no day logs.
+      dayLogs: tables['dayLogs'] == null
+          ? const []
+          : rows('dayLogs', DayLogRow.fromJson),
+      // v1-v7 backups have no goals (and tasks without a goal).
+      goals: tables['goals'] == null
+          ? const []
+          : rows('goals', GoalRow.fromJson),
+      goalLogs: tables['goalLogs'] == null
+          ? const []
+          : rows('goalLogs', GoalLogRow.fromJson),
+      // v1-v8 backups have no focus plans (and sessions without a length).
+      focusPlans: tables['focusPlans'] == null
+          ? const []
+          : rows('focusPlans', FocusPlanRow.fromJson),
     );
     snapshot._checkIntegrity();
     return snapshot;
@@ -245,6 +300,10 @@ class BackupSnapshot {
     ids('moneyEntries', moneyEntries.map((r) => r.id));
     final billIds = ids('bills', bills.map((r) => r.id));
     ids('billPayments', billPayments.map((r) => r.id));
+    ids('dayLogs', dayLogs.map((r) => r.id));
+    final goalIds = ids('goals', goals.map((r) => r.id));
+    ids('goalLogs', goalLogs.map((r) => r.id));
+    ids('focusPlans', focusPlans.map((r) => r.id));
 
     void need(bool ok, String what) {
       if (!ok) throw BackupException('This backup is damaged ($what).');
@@ -254,6 +313,10 @@ class BackupSnapshot {
       need(
         t.categoryId == null || categoryIds.contains(t.categoryId),
         'a task points to a missing category',
+      );
+      need(
+        t.goalId == null || goalIds.contains(t.goalId),
+        'a task points to a missing goal',
       );
     }
     for (final r in subtasks) {
@@ -282,6 +345,18 @@ class BackupSnapshot {
     }
     for (final r in billPayments) {
       need(billIds.contains(r.billId), 'a bill payment has no bill');
+    }
+    for (final r in goals) {
+      need(
+        r.habitId == null || habitIds.contains(r.habitId),
+        'a goal points to a missing habit',
+      );
+    }
+    for (final r in focusPlans) {
+      need(taskIds.contains(r.taskId), 'a focus plan has no task');
+    }
+    for (final r in goalLogs) {
+      need(goalIds.contains(r.goalId), 'a goal entry has no goal');
     }
   }
 }

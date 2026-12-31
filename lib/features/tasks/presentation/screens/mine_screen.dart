@@ -1,85 +1,135 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/layout/responsive.dart';
 import '../../../../core/providers/clock_provider.dart';
-import '../../../../core/theme/harmonize.dart';
-import '../../../../core/widgets/fade_slide_in.dart';
+import '../../../../core/widgets/soft_ui.dart';
+import '../../../dashboard/presentation/dashboard_section.dart';
+import '../../../dashboard/presentation/streak_score_card.dart';
 import '../../domain/calendar.dart';
 import '../../domain/progress.dart';
-import '../../../shell/presentation/home_shell.dart';
+import '../../../shell/presentation/top_nav.dart';
 import '../providers/calendar_providers.dart';
 
-/// "Progress": year heatmap, today, streaks, this week and recent completion rate.
-class MineScreen extends ConsumerWidget {
+enum _Period { week, month, year }
+
+/// "Progress": how this week goes and what to change, the month's charts, and
+/// the year.
+class MineScreen extends ConsumerStatefulWidget {
   const MineScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(progressProvider);
-    return Scaffold(
-      appBar: AppBar(
-        leading: const MenuButton(),
-        title: const Text('Progress'),
-      ),
-      body: stats.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Something went wrong: $e')),
-        data: (s) => _Content(stats: s, today: ref.watch(todayProvider)),
-      ),
-    );
-  }
+  ConsumerState<MineScreen> createState() => _MineScreenState();
 }
 
-String _percent(double? r) => r == null ? '–' : '${(r * 100).round()}%';
-
-String _days(int n) => n == 1 ? '1 day' : '$n days';
-
-class _Content extends StatelessWidget {
-  const _Content({required this.stats, required this.today});
-
-  final ProgressStats stats;
-  final DateTime today;
+class _MineScreenState extends ConsumerState<MineScreen> {
+  _Period _period = _Period.week;
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final stats = ref.watch(progressProvider);
+    final today = ref.watch(todayProvider);
+    final title = Text(
+      'Progress',
+      style: t.textTheme.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.3,
+      ),
+    );
+    final periods = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 250),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<_Period>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            backgroundColor: t.colorScheme.surfaceContainerHigh,
+            selectedBackgroundColor: t.colorScheme.primary,
+            selectedForegroundColor: t.colorScheme.onPrimary,
+            side: BorderSide.none,
+          ),
+          segments: const [
+            ButtonSegment(
+              value: _Period.week,
+              label: Text('Week', maxLines: 1),
+            ),
+            ButtonSegment(
+              value: _Period.month,
+              label: Text('Month', maxLines: 1),
+            ),
+            ButtonSegment(
+              value: _Period.year,
+              label: Text('Year', maxLines: 1),
+            ),
+          ],
+          selected: {_period},
+          onSelectionChanged: (s) => setState(() => _period = s.first),
+        ),
+      ),
+    );
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+          children: [
+            if (topNavInline(context))
+              MainPageHeader(left: title, right: periods)
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [title, periods],
+              ),
+            const SizedBox(height: 14),
+            ...stats.when(
+              loading: () => const [
+                Padding(
+                  padding: EdgeInsets.all(48),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+              error: (e, _) => [
+                Center(child: Text('Something went wrong: $e')),
+              ],
+              data: (s) => _content(s, today),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _content(ProgressStats stats, DateTime today) {
     final empty =
         stats.completedInWindow == 0 &&
         stats.weekPlanned == 0 &&
         stats.planned30 == 0;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (empty) const _EmptyHint(),
-        FadeSlideIn(
-          index: 0,
-          child: _HeatmapCard(stats: stats, today: today),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.insights_outlined),
-            title: const Text('Weekly review'),
-            subtitle: const Text('Done, missed, best day, habits and focus'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/review'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _CardGrid(
-          cards: [
-            _TodayCard(stat: stats.today),
-            _StreakCard(current: stats.currentStreak, best: stats.bestStreak),
-            _WeekCard(stats: stats, today: today),
-            _RecentCard(stats: stats, today: today),
-          ],
-        ),
-      ],
-    );
+    return [
+      if (empty) const _EmptyHint(),
+      ...switch (_period) {
+        _Period.week => [
+          StreakScoreCard(stats: stats, today: today),
+          const SizedBox(height: 14),
+          WeekSection(stats: stats),
+        ],
+        _Period.month => [MonthSection(stats: stats)],
+        _Period.year => [
+          _HeatmapCard(stats: stats, today: today),
+          const SizedBox(height: 14),
+          _RecentCard(stats: stats, today: today),
+        ],
+      },
+    ];
   }
 }
+
+String _percent(double? r) => r == null ? '–' : '${(r * 100).round()}%';
 
 class _EmptyHint extends StatelessWidget {
   const _EmptyHint();
@@ -108,10 +158,11 @@ class _CardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
+    return InnerCard(
+      radius: 24,
+      padding: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -126,11 +177,10 @@ class _CardShell extends StatelessWidget {
 }
 
 class _BigStat extends StatelessWidget {
-  const _BigStat({required this.value, required this.label, this.icon});
+  const _BigStat({required this.value, required this.label});
 
   final String value;
   final String label;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -141,10 +191,6 @@ class _BigStat extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 24, color: theme.colorScheme.primary),
-              const SizedBox(width: 6),
-            ],
             // Scales down instead of overflowing on a narrow screen or with a
             // large system font.
             Flexible(
@@ -167,326 +213,6 @@ class _BigStat extends StatelessWidget {
   }
 }
 
-// ----------------------------------------------------------------- today
-
-class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.stat});
-
-  final DayStat stat;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final planned = stat.planned;
-    return _CardShell(
-      title: 'Today',
-      child: planned == 0
-          ? Text(
-              stat.done > 0
-                  ? '${stat.done} completed, nothing else scheduled.'
-                  : 'Nothing scheduled today.',
-              style: theme.textTheme.bodyMedium,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _BigStat(
-                  value: '${stat.done} of $planned',
-                  label: stat.allDone ? 'All done' : '${stat.open} to go',
-                ),
-                const SizedBox(height: 12),
-                _SegmentBar(
-                  done: stat.done,
-                  open: stat.open,
-                  height: 10,
-                  label: '${stat.done} of $planned done today',
-                ),
-                const SizedBox(height: 8),
-                _BarLegend(done: stat.done, open: stat.open),
-              ],
-            ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- streak
-
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({required this.current, required this.best});
-
-  final int current;
-  final int best;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _CardShell(
-      title: 'Streak',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: _BigStat(
-                  icon: Icons.local_fire_department,
-                  value: _days(current),
-                  label: 'Current',
-                ),
-              ),
-              Expanded(
-                child: _BigStat(
-                  icon: Icons.emoji_events_outlined,
-                  value: _days(best),
-                  label: 'Best (past year)',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Days in a row with at least one completed task.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------ week
-
-class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.stats, required this.today});
-
-  final ProgressStats stats;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final planned = stats.weekPlanned;
-    return _CardShell(
-      title: 'This week',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _BigStat(
-            value: planned == 0 ? '–' : _percent(stats.weekRate),
-            label: planned == 0
-                ? 'Nothing scheduled this week'
-                : '${stats.weekDone} of $planned done',
-          ),
-          const SizedBox(height: 16),
-          _SegmentBar(
-            done: stats.weekDone,
-            open: planned - stats.weekDone,
-            height: 10,
-            label: '${stats.weekDone} of $planned done this week',
-          ),
-          const SizedBox(height: 8),
-          _BarLegend(done: stats.weekDone, open: planned - stats.weekDone),
-          const SizedBox(height: 12),
-          for (final d in stats.week) _DayRow(stat: d, today: today),
-        ],
-      ),
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 12,
-    height: 12,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(3),
-    ),
-  );
-}
-
-/// One row of the week table: weekday, a segmented bar, done/scheduled.
-class _DayRow extends StatelessWidget {
-  const _DayRow({required this.stat, required this.today});
-
-  final DayStat stat;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isToday = stat.day == today;
-    final name = DateFormat.E().format(stat.day);
-    return Semantics(
-      label:
-          '${DateFormat.EEEE().format(stat.day)}: '
-          '${stat.done} of ${stat.planned} done',
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 40,
-                child: Text(
-                  name,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                    color: isToday ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: _SegmentBar(
-                  done: stat.done,
-                  open: stat.open,
-                  height: 8,
-                  emptyTrack: true,
-                ),
-              ),
-              SizedBox(
-                width: 48,
-                child: Text(
-                  stat.planned == 0 ? '–' : '${stat.done}/${stat.planned}',
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Segmented bar like the GitHub pull-request progress bar: a green part for
-/// done, a grey part for what is still open, rounded ends, small gap.
-class _SegmentBar extends StatelessWidget {
-  const _SegmentBar({
-    required this.done,
-    required this.open,
-    this.height = 8,
-    this.label,
-    this.emptyTrack = false,
-  });
-
-  final int done;
-  final int open;
-  final double height;
-  final String? label;
-
-  /// Draw a plain grey track when there is nothing at all.
-  final bool emptyTrack;
-
-  static const gap = 2.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final openColor = scheme.outlineVariant;
-    final total = done + open;
-    final radius = BorderRadius.circular(height / 2);
-
-    Widget bar;
-    if (total == 0) {
-      bar = Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: emptyTrack ? openColor.withValues(alpha: 0.5) : openColor,
-          borderRadius: radius,
-        ),
-      );
-    } else {
-      bar = SizedBox(
-        height: height,
-        child: Row(
-          children: [
-            if (done > 0)
-              Expanded(
-                flex: done,
-                child: Container(
-                  margin: EdgeInsets.only(right: open > 0 ? gap / 2 : 0),
-                  decoration: BoxDecoration(
-                    color: harmonize(const Color(0xFF2DA44E), scheme),
-                    borderRadius: BorderRadius.horizontal(
-                      left: radius.topLeft,
-                      right: open > 0 ? Radius.zero : radius.topRight,
-                    ),
-                  ),
-                ),
-              ),
-            if (open > 0)
-              Expanded(
-                flex: open,
-                child: Container(
-                  margin: EdgeInsets.only(left: done > 0 ? gap / 2 : 0),
-                  decoration: BoxDecoration(
-                    color: openColor,
-                    borderRadius: BorderRadius.horizontal(
-                      left: done > 0 ? Radius.zero : radius.topLeft,
-                      right: radius.topRight,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-    return label == null ? bar : Semantics(label: label, child: bar);
-  }
-}
-
-class _BarLegend extends StatelessWidget {
-  const _BarLegend({required this.done, required this.open});
-
-  final int done;
-  final int open;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall;
-    final scheme = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _Swatch(
-              color: harmonize(
-                const Color(0xFF2DA44E),
-                Theme.of(context).colorScheme,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text('$done done', style: style),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _Swatch(color: scheme.outlineVariant),
-            const SizedBox(width: 4),
-            Text('$open open', style: style),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 // ---------------------------------------------------------------- recent
 
 class _RecentCard extends StatelessWidget {
@@ -501,13 +227,6 @@ class _RecentCard extends StatelessWidget {
     final d = overallDetails(stats, today);
     final diff = d.doneThisMonth - d.doneLastMonth;
     final rows = <(IconData, String, String)>[
-      (
-        Icons.donut_large_outlined,
-        'Past-year completion',
-        d.yearRate == null
-            ? '–'
-            : '${_percent(d.yearRate)} (${d.yearDone} of ${d.yearPlanned})',
-      ),
       (
         Icons.event_available_outlined,
         'Active days',
@@ -558,10 +277,10 @@ class _RecentCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _BigStat(
-                  value: _percent(stats.rate30),
-                  label: stats.planned30 == 0
-                      ? 'Completion, last 30 days'
-                      : 'Last 30 days (${stats.done30} of ${stats.planned30})',
+                  value: _percent(d.yearRate),
+                  label: d.yearPlanned == 0
+                      ? 'Completion, past year'
+                      : 'Done, past year (${d.yearDone} of ${d.yearPlanned})',
                 ),
               ),
               Expanded(
@@ -574,44 +293,54 @@ class _RecentCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Divider(height: 1),
-          for (final r in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Row(
-                children: [
-                  Icon(
-                    r.$1,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 5,
-                    child: Text(
-                      r.$2,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+          TileRows(
+            columns: Responsive.columns(
+              MediaQuery.sizeOf(context).width /
+                  MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+              max: 2,
+            ),
+            gap: 48,
+            children: [
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Row(
+                    children: [
+                      Icon(
+                        r.$1,
+                        size: 18,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 6,
-                    child: Text(
-                      r.$3,
-                      textAlign: TextAlign.end,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          r.$2,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 6,
+                        child: Text(
+                          r.$3,
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -694,10 +423,11 @@ class _HeatmapCard extends StatelessWidget {
       );
     }
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return InnerCard(
+      radius: 24,
+      padding: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -818,46 +548,5 @@ class _HeatmapCard extends StatelessWidget {
       }
     }
     return null;
-  }
-}
-
-/// The four summary cards in a 2 x 2 grid (one column on a narrow phone, where
-/// half a screen would be too tight to read).
-class _CardGrid extends StatelessWidget {
-  const _CardGrid({required this.cards});
-
-  final List<Widget> cards;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final two = box.maxWidth >= 520;
-        Widget item(int i) => FadeSlideIn(index: i + 1, child: cards[i]);
-        if (!two) {
-          return Column(
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                item(i),
-              ],
-            ],
-          );
-        }
-        Widget row(int a, int b) => IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: item(a)),
-              const SizedBox(width: 12),
-              Expanded(child: item(b)),
-            ],
-          ),
-        );
-        return Column(
-          children: [row(0, 1), const SizedBox(height: 12), row(2, 3)],
-        );
-      },
-    );
   }
 }

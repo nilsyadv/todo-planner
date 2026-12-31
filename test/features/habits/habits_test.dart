@@ -127,7 +127,7 @@ void main() {
           source,
           MemorySafetyCopyStore(),
         ).exportJson();
-        expect(jsonDecode(json)['schemaVersion'], 4);
+        expect(jsonDecode(json)['schemaVersion'], 9);
         final svc = BackupService(target, MemorySafetyCopyStore());
         await svc.restore(svc.parse(json));
 
@@ -167,15 +167,15 @@ void main() {
       await tester.tap(find.byTooltip('New habit'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Drink water');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save habit'));
       await tester.pumpAndSettle();
 
       expect(find.text('Drink water'), findsOneWidget);
-      expect(find.text('Today: 0 of 1 done'), findsOneWidget);
+      expect(find.text('0 of 1 done'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Mark Drink water done today'));
       await tester.pumpAndSettle();
-      expect(find.text('Today: 1 of 1 done'), findsOneWidget);
+      expect(find.text('1 of 1 done'), findsOneWidget);
       expect(find.textContaining('1 day streak'), findsOneWidget);
       await app.shutDown(tester);
     });
@@ -188,7 +188,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Morning run');
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save habit'));
       await tester.pumpAndSettle();
       final habits = (await tester.runAsync(
         () => DriftHabitRepository(app.db).watchHabits().first,
@@ -206,9 +206,21 @@ void main() {
       await tester.tap(find.text('Read 10 pages'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Read 10 pages'), findsOneWidget);
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save habit'));
       await tester.pumpAndSettle();
       expect(find.text('Read 10 pages'), findsOneWidget); // the card
+      await app.shutDown(tester);
+    });
+
+    testWidgets('the daily routine can be added with one tap', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Habits');
+      await tester.tap(find.byTooltip('Add Meditation'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add Meditation'), findsNothing);
+      expect(find.byTooltip('Mark Meditation done today'), findsOneWidget);
+      expect(find.byTooltip('Add Walking'), findsOneWidget);
       await app.shutDown(tester);
     });
 
@@ -218,10 +230,10 @@ void main() {
       await openFromDrawer(tester, 'Habits');
       await tester.tap(find.byTooltip('New habit'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save habit'));
       await tester.pumpAndSettle();
       expect(find.text('Give the habit a name.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       await app.shutDown(tester);
     });

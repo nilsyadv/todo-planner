@@ -5,31 +5,11 @@ class TaskFilter {
     this.categoryId,
     this.showCompleted = true,
     this.query = '',
-    this.includeUndated = false,
   });
 
   final String? categoryId;
   final bool showCompleted;
   final String query;
-
-  /// The home page shows only today's tasks; this also lists tasks that
-  /// have no date at all.
-  final bool includeUndated;
-
-  TaskFilter copyWith({
-    String? categoryId,
-    bool clearCategory = false,
-    bool? showCompleted,
-    String? query,
-    bool? includeUndated,
-  }) {
-    return TaskFilter(
-      categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
-      showCompleted: showCompleted ?? this.showCompleted,
-      query: query ?? this.query,
-      includeUndated: includeUndated ?? this.includeUndated,
-    );
-  }
 }
 
 /// Filters then sorts: open before done, starred, higher priority,

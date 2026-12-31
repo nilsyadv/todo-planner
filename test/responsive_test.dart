@@ -4,9 +4,14 @@ import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/task.dart';
 import 'package:planner/features/tasks/presentation/widgets/calendar_entry_tile.dart';
 import 'package:planner/features/tasks/presentation/widgets/month_tiles.dart';
+import 'package:planner/features/tasks/presentation/widgets/task_tile.dart';
 
 import 'support/drawer_nav.dart';
 import 'support/test_app.dart';
+
+/// A title in the results of the search page.
+Finder inTiles(String title) =>
+    find.descendant(of: find.byType(TaskTile), matching: find.text(title));
 
 void main() {
   setUpAll(TestApp.setUpAll);
@@ -28,24 +33,28 @@ void main() {
   /// Distinct left edges of the task rows currently on screen.
   Set<int> columnsOf(WidgetTester tester) => {
     for (var i = 0; i < 6; i++)
-      if (find.text('Task number $i').evaluate().isNotEmpty)
-        tester.getTopLeft(find.text('Task number $i')).dx.round(),
+      if (inTiles('Task number $i').evaluate().isNotEmpty)
+        tester.getTopLeft(inTiles('Task number $i')).dx.round(),
   };
 
-  testWidgets('task list: one column on a phone', (tester) async {
+  testWidgets('search results: one column on a phone', (tester) async {
     final app = await appWithTasks(tester, const Size(400, 1600));
+    await searchTasks(tester);
     expect(columnsOf(tester), hasLength(1));
     await app.shutDown(tester);
   });
 
-  testWidgets('task list: a grid of columns on a wide screen', (tester) async {
+  testWidgets('search results: a grid of columns on a wide screen', (
+    tester,
+  ) async {
     final app = await appWithTasks(tester, const Size(1300, 1600));
+    await searchTasks(tester);
     final cols = columnsOf(tester);
     expect(cols.length, inInclusiveRange(2, 4));
     // Same row => same top.
     final tops = {
       for (var i = 0; i < 6; i++)
-        tester.getTopLeft(find.text('Task number $i')).dy.round(),
+        tester.getTopLeft(inTiles('Task number $i')).dy.round(),
     };
     expect(tops.length, lessThan(6), reason: 'several tiles share a row');
     await app.shutDown(tester);
@@ -56,11 +65,11 @@ void main() {
   ) async {
     for (final size in const [Size(400, 900), Size(1300, 900)]) {
       final app = await appWithTasks(tester, size);
-      expect(find.byTooltip('Menu'), findsOneWidget, reason: '$size');
-      expect(find.text('Focus clock'), findsNothing, reason: 'closed: $size');
-      await tester.tap(find.byTooltip('Menu'));
+      expect(find.text('More'), findsOneWidget, reason: '$size');
+      expect(find.byType(Drawer), findsNothing, reason: 'closed: $size');
+      await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
-      expect(find.text('Focus clock'), findsOneWidget);
+      expect(find.byType(Drawer), findsOneWidget);
       await app.shutDown(tester);
     }
   });

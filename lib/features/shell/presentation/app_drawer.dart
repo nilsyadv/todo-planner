@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/wallpaper.dart';
@@ -11,9 +10,11 @@ import '../../auth/domain/account.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../auth/presentation/sign_out.dart';
 import 'profile_dialog.dart';
+import 'top_nav.dart' show NavBranch;
 
-/// Side bar: who is signed in (name, email, birthday, gender), every
-/// destination, help and sign out.
+/// Side bar: who is signed in (name, email, birthday, gender), every page
+/// that is not in the top navigation, help and sign out. Theme and About are
+/// in Settings.
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key, required this.shell});
 
@@ -26,8 +27,8 @@ class AppDrawer extends ConsumerWidget {
 
     void close() => Navigator.of(context).pop();
 
-    Widget branch(int i, IconData icon, IconData selected, String label) {
-      final on = shell.currentIndex == i;
+    Widget branch(NavBranch b, IconData icon, IconData selected, String label) {
+      final on = shell.currentIndex == b.index;
       return ListTile(
         leading: Icon(on ? selected : icon),
         title: Text(label),
@@ -36,7 +37,7 @@ class AppDrawer extends ConsumerWidget {
         shape: const StadiumBorder(),
         onTap: () {
           close();
-          shell.goBranch(i, initialLocation: on);
+          shell.goBranch(b.index, initialLocation: on);
         },
       );
     }
@@ -64,49 +65,57 @@ class AppDrawer extends ConsumerWidget {
               child: Column(
                 children: [
                   const SizedBox(height: 8),
+                  const _Group('Plan'),
                   branch(
-                    0,
-                    CupertinoIcons.checkmark_circle,
-                    CupertinoIcons.checkmark_circle_fill,
-                    'Tasks',
+                    NavBranch.goals,
+                    CupertinoIcons.flag,
+                    CupertinoIcons.flag_fill,
+                    'Goals',
                   ),
                   branch(
-                    1,
-                    CupertinoIcons.calendar,
-                    CupertinoIcons.calendar,
-                    'Calendar',
-                  ),
-                  branch(
-                    2,
+                    NavBranch.progress,
                     CupertinoIcons.chart_bar_alt_fill,
                     CupertinoIcons.chart_bar_alt_fill,
                     'Progress',
                   ),
-                  route(CupertinoIcons.flame, 'Habits', '/habits'),
-                  route(CupertinoIcons.doc_text, 'Notes', '/notes'),
-                  route(CupertinoIcons.creditcard, 'Money', '/money'),
-                  route(CupertinoIcons.moon_stars, 'Focus clock', '/focus'),
-                  route(CupertinoIcons.timer, 'Pomodoro', '/pomodoro'),
-                  const Divider(height: 24),
-                  route(
-                    CupertinoIcons.square_grid_2x2,
-                    'Categories & templates',
-                    '/library',
+                  branch(
+                    NavBranch.habits,
+                    CupertinoIcons.flame,
+                    CupertinoIcons.flame_fill,
+                    'Habits',
                   ),
+                  route(CupertinoIcons.sparkles, 'AI planner', '/planner'),
+                  const _Group('Keep'),
+                  branch(
+                    NavBranch.notes,
+                    CupertinoIcons.doc_text,
+                    CupertinoIcons.doc_text_fill,
+                    'Notes',
+                  ),
+                  branch(
+                    NavBranch.money,
+                    CupertinoIcons.creditcard,
+                    CupertinoIcons.creditcard_fill,
+                    'Money',
+                  ),
+                  branch(
+                    NavBranch.library,
+                    CupertinoIcons.square_grid_2x2,
+                    CupertinoIcons.square_grid_2x2_fill,
+                    'Categories & templates',
+                  ),
+                  const _Group('App'),
                   route(
                     CupertinoIcons.cloud_upload,
                     'Backup & restore',
                     '/backup',
                   ),
-                  route(CupertinoIcons.trash, 'Recently deleted', '/trash'),
                   route(CupertinoIcons.gear, 'Settings', '/settings'),
-                  route(CupertinoIcons.paintbrush, 'Theme', '/theme'),
                   route(
                     CupertinoIcons.question_circle,
                     'Help & contact',
                     '/contact',
                   ),
-                  route(CupertinoIcons.info_circle, 'About', '/about'),
                   if (account != null) ...[
                     const Divider(height: 24),
                     ListTile(
@@ -132,6 +141,30 @@ class AppDrawer extends ConsumerWidget {
     );
 
     return Drawer(backgroundColor: wall?.bottom ?? scheme.surface, child: body);
+  }
+}
+
+/// Small heading above a group of links.
+class _Group extends StatelessWidget {
+  const _Group(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          style: t.textTheme.labelLarge?.copyWith(
+            color: t.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -219,7 +252,7 @@ class _Header extends ConsumerWidget {
                   Icons.cake_outlined,
                   account.birthday == null
                       ? null
-                      : DateFormat.yMMMMd().format(account.birthday!),
+                      : birthdayLabel(account.birthday!),
                   'Add birthday',
                 ),
                 fact(Icons.person_outline, account.gender, 'Add gender'),

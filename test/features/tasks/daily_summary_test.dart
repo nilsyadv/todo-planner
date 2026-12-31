@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show SwitchListTile;
+import 'package:planner/core/notifications/notification_providers.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/daily_summary.dart';
@@ -132,7 +133,12 @@ void main() {
       ),
     );
     await app.pump(tester);
-    expect(app.scheduler.summaries, isEmpty, reason: 'off by default');
+    // Water alerts share the summary channel; only count real summaries.
+    List<SummaryNotification> summaries() => [
+      for (final s in app.scheduler.summaries)
+        if (s.id < waterAlertIdBase) s,
+    ];
+    expect(summaries(), isEmpty, reason: 'off by default');
 
     await openFromDrawer(tester, 'Settings');
     final morning = find.widgetWithText(SwitchListTile, 'Morning plan');
@@ -142,8 +148,8 @@ void main() {
 
     expect(app.settingsStore.settings.summaryMorning, isTrue);
     expect(app.scheduler.permissionRequests, greaterThan(0));
-    expect(app.scheduler.summaries, isNotEmpty);
-    expect(app.scheduler.summaries.first.body, contains('Pay rent'));
+    expect(summaries(), isNotEmpty);
+    expect(summaries().first.body, contains('Pay rent'));
     await app.shutDown(tester);
   });
 

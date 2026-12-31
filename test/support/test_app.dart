@@ -1,8 +1,8 @@
-import 'package:planner/features/shell/presentation/pill_nav.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/features/holidays/presentation/holiday_providers.dart';
 
 import 'fake_holidays.dart';
@@ -22,6 +22,7 @@ import 'package:planner/features/backup/presentation/backup_providers.dart';
 import 'package:planner/features/clock/presentation/clock_screen.dart';
 import 'package:planner/features/planner/domain/planner_settings.dart';
 import 'package:planner/features/planner/presentation/planner_providers.dart';
+import 'package:planner/features/focus/presentation/focus_providers.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 import 'package:planner/features/settings/presentation/settings_providers.dart';
 import 'package:planner/features/widget/presentation/widget_providers.dart';
@@ -39,12 +40,20 @@ import 'fake_scheduler.dart';
 import 'fake_widget_gateway.dart';
 import 'memory_safety_store.dart';
 
+/// Noon today: the Today page then lists today's tasks.
+DateTime noonToday() {
+  final n = DateTime.now();
+  return DateTime(n.year, n.month, n.day, 12);
+}
+
 /// The whole app on an in-memory database with every platform seam faked.
 class TestApp {
   TestApp({
     AppSettings settings = const AppSettings(),
     bool signedIn = true,
     bool tour = false,
+    this.homeNow,
+    this.focusNow,
   }) : db = AppDatabase(NativeDatabase.memory()),
        accounts = MemoryAccountStore(signedIn ? testAccount : null),
        // The welcome tour is off in tests unless one asks for it.
@@ -53,6 +62,12 @@ class TestApp {
        );
 
   final AppDatabase db;
+
+  /// Time of day for the Today page (which follows the clock); noon if null.
+  final DateTime? homeNow;
+
+  /// Clock of the Pomodoro timer; the real one if null.
+  final DateTime Function()? focusNow;
   final MemoryAccountStore accounts;
   final auth = FakeAuthGateway();
   final emailAccounts = MemoryEmailCredentialStore();
@@ -64,6 +79,7 @@ class TestApp {
   final MemoryAppSettingsStore settingsStore;
 
   final focusAudio = FakeFocusAudio();
+  final pomodoroAudio = FakeFocusAudio();
   final focusSongs = MemoryFocusSongStore();
   final media = FakeUserMedia();
   final scheduler = FakeReminderScheduler();
@@ -83,12 +99,9 @@ class TestApp {
   final plannerApi = FakePlannerApi();
   final speech = FakeSpeechInput();
 
-  /// Tests of the dock's own auto-hide set this before pumping.
-  bool dockAutoHide = false;
-
   List<Override> get overrides => [
     holidayGatewayProvider.overrideWithValue(FakeHolidayGateway()),
-    if (!dockAutoHide) dockAutoHideProvider.overrideWith((ref) => false),
+    homeClockProvider.overrideWithValue(() => homeNow ?? noonToday()),
     appDatabaseProvider.overrideWithValue(db),
     reminderSchedulerProvider.overrideWithValue(scheduler),
     widgetGatewayProvider.overrideWithValue(widgetGateway),
@@ -100,6 +113,8 @@ class TestApp {
     speechInputProvider.overrideWithValue(speech),
     appSettingsStoreProvider.overrideWithValue(settingsStore),
     focusAudioProvider.overrideWithValue(focusAudio),
+    pomodoroAudioProvider.overrideWithValue(pomodoroAudio),
+    if (focusNow != null) focusClockProvider.overrideWithValue(focusNow!),
     focusSongStoreProvider.overrideWithValue(focusSongs),
     userMediaProvider.overrideWithValue(media),
     accountStoreProvider.overrideWithValue(accounts),
@@ -126,9 +141,7 @@ class TestApp {
     WidgetTester tester, {
     Size size = const Size(800, 2400),
     double textScale = 1.0,
-    bool autoHideDock = false,
   }) async {
-    dockAutoHide = autoHideDock;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -136,15 +149,7 @@ class TestApp {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...overrides,
-          if (dockAutoHide) ...[
-            dockIdleProvider.overrideWith((ref) => const Duration(hours: 1)),
-          ],
-        ],
-        child: const PlannerApp(),
-      ),
+      ProviderScope(overrides: [...overrides], child: const PlannerApp()),
     );
     await tester.pumpAndSettle();
   }

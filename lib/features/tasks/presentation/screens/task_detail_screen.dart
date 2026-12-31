@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../goals/presentation/goal_widgets.dart';
+import '../../../../core/widgets/popup.dart';
 import '../../../../core/widgets/undo_popup.dart';
 
 import 'package:intl/intl.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../categories/presentation/providers/category_providers.dart';
@@ -99,22 +101,23 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
 
     var scope = _EditScope.all;
     if (task.isRecurring && !task.isDone && task.dueAt != null) {
-      final choice = await showDialog<_EditScope>(
-        context: context,
-        builder: (ctx) => SimpleDialog(
-          title: const Text('Edit repeating task'),
+      final choice = await showPopup<_EditScope>(
+        context,
+        builder: (popup) => Popup(
+          title: 'Edit repeating task',
+          subtitle: 'Which ones should change?',
           children: [
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, _EditScope.following),
-              child: const Text('This and following'),
+            PopupRow(
+              icon: CupertinoIcons.arrow_right,
+              title: 'This and following',
+              subtitle: 'From this one on',
+              onTap: () => Navigator.pop(popup, _EditScope.following),
             ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, _EditScope.all),
-              child: const Text('All occurrences'),
-            ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+            PopupRow(
+              icon: CupertinoIcons.repeat,
+              title: 'All of them',
+              subtitle: 'Every time it repeats',
+              onTap: () => Navigator.pop(popup, _EditScope.all),
             ),
           ],
         ),
@@ -154,12 +157,6 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
   }
 
   Future<void> _delete() async {
-    final sure = await confirmDelete(
-      context,
-      title: 'Delete this task?',
-      message: 'You can undo it right after.',
-    );
-    if (!sure || !mounted) return;
     final repo = ref.read(taskRepositoryProvider);
     // The page is about to close: keep a context that outlives it.
     final overlay = Navigator.of(context, rootNavigator: true).context;
@@ -215,10 +212,6 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TaskFocusCard(taskId: task.id),
-            const SizedBox(height: 12),
-            TaskAttachmentsCard(taskId: task.id),
-            const SizedBox(height: 12),
             if (task.isRecurring)
               Card(
                 margin: EdgeInsets.zero,
@@ -278,6 +271,10 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
               categories: categories,
               onChanged: (d) => setState(() => _draft = d),
             ),
+            GoalPicker(
+              draft: _draft,
+              onChanged: (d) => setState(() => _draft = d),
+            ),
             const SizedBox(height: 16),
             SubtaskEditor(
               items: items,
@@ -285,6 +282,10 @@ class _TaskEditorState extends ConsumerState<_TaskEditor> {
               onDelete: repo.deleteSubtask,
               onToggle: repo.setSubtaskDone,
             ),
+            const SizedBox(height: 16),
+            TaskFocusCard(taskId: task.id),
+            const SizedBox(height: 12),
+            TaskAttachmentsCard(taskId: task.id),
           ],
         ),
       ),

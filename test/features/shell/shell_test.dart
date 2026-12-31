@@ -1,4 +1,5 @@
-import 'package:planner/features/shell/presentation/pill_nav.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
+import 'package:planner/features/tasks/presentation/screens/calendar_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,7 @@ void main() {
   setUpAll(TestApp.setUpAll);
 
   Future<void> openDrawer(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Menu').first);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
   }
 
@@ -38,10 +39,12 @@ void main() {
     expect(find.text('Female'), findsOneWidget);
     expect(find.text('Signed in with Google'), findsOneWidget);
     for (final label in [
-      'Tasks',
-      'Calendar',
+      'Goals',
       'Progress',
-      'Focus clock',
+      'Habits',
+      'Notes',
+      'Money',
+      'Categories & templates',
       'Help & contact',
     ]) {
       expect(
@@ -50,7 +53,9 @@ void main() {
         reason: label,
       );
     }
-    expect(find.text('Mine'), findsNothing, reason: 'renamed to Progress');
+    for (final gone in ['Tasks', 'Recently deleted', 'Focus clock']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
     await app.shutDown(tester);
   });
 
@@ -85,8 +90,7 @@ void main() {
       find.descendant(of: find.byType(Drawer), matching: find.text('Progress')),
     );
     await tester.pumpAndSettle();
-    // The top pill and the page title.
-    expect(find.text('Progress'), findsNWidgets(2));
+    expect(find.text('Progress'), findsOneWidget, reason: 'page title');
 
     await openDrawer(tester);
     await tester.tap(find.text('Help & contact'));
@@ -95,13 +99,12 @@ void main() {
     await app.shutDown(tester);
   });
 
-  testWidgets('Focus clock opens from the side bar and leaves again', (
+  testWidgets('Focus opens from the top navigation and leaves again', (
     tester,
   ) async {
     final app = TestApp();
     await app.pump(tester);
-    await openDrawer(tester);
-    await tester.tap(find.text('Focus clock'));
+    await tester.tap(find.text('Focus'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byTooltip('Leave focus mode'), findsOneWidget);
@@ -212,28 +215,45 @@ void main() {
     });
   });
 
-  testWidgets(
-    'the dock slides away when idle and a tap on the grip brings it back',
-    (tester) async {
-      final app = TestApp();
-      await app.pump(tester, autoHideDock: true);
-      // ignore: avoid_print
-      print(
-        'DBG pill=${find.byType(PillNav).evaluate().length} texts=${find.byType(Text).evaluate().map((e) => (e.widget as Text).data).toList()}',
-      );
-      expect(find.bySemanticsLabel('Show navigation'), findsNothing);
-      expect(find.text('Money'), findsOneWidget);
+  testWidgets('top navigation: Today, Calendar, Pomodoro, and More opens the '
+      'side bar', (tester) async {
+    final app = TestApp();
+    for (final size in const [Size(400, 900), Size(1400, 876)]) {
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      await tester.tap(find.text('Today').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text('More'), findsOneWidget, reason: 'one bar at $size');
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      for (final label in ['Goals', 'Progress', 'Notes', 'Money']) {
+        expect(
+          find.descendant(of: find.byType(Drawer), matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      await tester.tapAt(Offset(size.width - 5, size.height - 5));
+      await tester.pumpAndSettle();
+    }
+    await app.shutDown(tester);
+  });
 
-      await tester.pump(const Duration(hours: 1, seconds: 1));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.bySemanticsLabel('Show navigation'), findsOneWidget);
-
-      await tester.tap(find.bySemanticsLabel('Show navigation'));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.bySemanticsLabel('Show navigation'), findsNothing);
-      await tester.pump(const Duration(hours: 1, seconds: 1));
-      await tester.pump(const Duration(milliseconds: 600));
-      await app.shutDown(tester);
-    },
-  );
+  testWidgets('Android back on another main page returns to Today', (
+    tester,
+  ) async {
+    final app = TestApp();
+    await app.pump(tester);
+    await openDrawer(tester);
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await app.shutDown(tester);
+  });
 }

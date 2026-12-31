@@ -7,6 +7,7 @@ import 'package:planner/features/attachments/domain/attachment.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/task.dart';
 
+import '../../support/in_list.dart';
 import '../../support/test_app.dart';
 
 void main() {
@@ -79,7 +80,7 @@ void main() {
       sizeBytes: 90 * 1024,
     );
     await app.pump(tester);
-    await tester.tap(find.text('Plan trip'));
+    await tester.tap(inList('Plan trip'));
     await tester.pumpAndSettle();
     expect(id, isNotEmpty);
 
@@ -109,7 +110,7 @@ void main() {
       'That file is too big.',
     );
     await app.pump(tester);
-    await tester.tap(find.text('Plan trip'));
+    await tester.tap(inList('Plan trip'));
     await tester.pumpAndSettle();
     final add = find.text('Add file');
     await tester.ensureVisible(add);

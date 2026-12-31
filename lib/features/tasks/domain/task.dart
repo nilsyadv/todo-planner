@@ -48,12 +48,16 @@ class Task {
     this.reminders = const [],
     this.completedOccurrences = const {},
     this.skippedOccurrences = const {},
+    this.goalId,
   });
 
   final String id;
   final String title;
   final String? notes;
   final String? categoryId;
+
+  /// The monthly goal this task is a step of.
+  final String? goalId;
   final Priority priority;
   final bool isStarred;
 
@@ -118,12 +122,14 @@ class TaskDraft {
     this.repeat,
     this.reminderOffsets = const [],
     this.subtaskTitles = const [],
+    this.goalId,
   });
 
   factory TaskDraft.fromTask(Task t) => TaskDraft(
     title: t.title,
     notes: t.notes,
     categoryId: t.categoryId,
+    goalId: t.goalId,
     priority: t.priority,
     isStarred: t.isStarred,
     // For a series the editable date is its start, not the current
@@ -151,6 +157,9 @@ class TaskDraft {
   /// Only used on create. Subtasks of existing tasks are edited directly.
   final List<String> subtaskTitles;
 
+  /// The monthly goal this task is a step of.
+  final String? goalId;
+
   /// Clearing the due date also clears repeat and reminders, which make no
   /// sense without one.
   TaskDraft copyWith({
@@ -168,6 +177,8 @@ class TaskDraft {
     bool clearRepeat = false,
     List<int>? reminderOffsets,
     List<String>? subtaskTitles,
+    String? goalId,
+    bool clearGoal = false,
   }) {
     return TaskDraft(
       title: title ?? this.title,
@@ -182,21 +193,7 @@ class TaskDraft {
           ? const []
           : (reminderOffsets ?? this.reminderOffsets),
       subtaskTitles: subtaskTitles ?? this.subtaskTitles,
+      goalId: clearGoal ? null : (goalId ?? this.goalId),
     );
   }
-}
-
-/// A deleted task as the "Recently deleted" list shows it.
-class DeletedTask {
-  const DeletedTask({
-    required this.id,
-    required this.title,
-    required this.deletedAt,
-    this.dueAt,
-  });
-
-  final String id;
-  final String title;
-  final DateTime deletedAt;
-  final DateTime? dueAt;
 }

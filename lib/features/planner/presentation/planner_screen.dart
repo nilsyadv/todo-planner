@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../../core/providers/local_zone_provider.dart';
-import '../../categories/domain/category.dart';
 import '../../categories/presentation/providers/category_providers.dart';
 import '../../tasks/domain/task.dart';
 import '../data/speech_input.dart';
@@ -106,31 +107,19 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     final consented = await ref.read(plannerConsentProvider.future);
     if (consented) return true;
     if (!mounted) return false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: const Text('Send your goal to the AI?'),
-        content: Text(
+    final ok = await askPopup(
+      context,
+      icon: CupertinoIcons.paperplane,
+      title: 'Send your goal to the AI?',
+      message:
           'To make a plan, the app sends your goal, today\'s date, your time '
           'zone and your category names to your proxy server and to '
           '${settings.provider.label}, using your API key. '
           'Your existing tasks are not sent. Anything you speak is turned '
           'into text by your phone first.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
+      confirm: 'Continue',
     );
-    if (ok != true) return false;
+    if (!ok) return false;
     await ref.read(plannerConsentProvider.notifier).accept();
     return true;
   }
@@ -163,8 +152,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     });
 
     try {
-      final categories =
-          ref.read(categoriesProvider).value ?? const <Category>[];
+      final categories = await ref.read(categoriesProvider.future);
+      if (!mounted) return;
       final today = ref.read(todayProvider);
       final plan = await ref
           .read(plannerApiProvider)
@@ -203,6 +192,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Read when the user acts; a provider nobody watches never loads.
+    ref.watch(categoriesProvider);
     final settings = ref.watch(plannerSettingsControllerProvider).value;
     return Scaffold(
       appBar: AppBar(

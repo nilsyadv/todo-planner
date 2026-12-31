@@ -2,11 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// One thing the app can do, for the About page.
 class AppFeature {
-  const AppFeature(this.icon, this.title, this.description);
+  const AppFeature(
+    this.icon,
+    this.title,
+    this.description, {
+    this.isNew = false,
+  });
 
   final IconData icon;
   final String title;
   final String description;
+
+  /// Added or rebuilt lately: the About page marks it "New".
+  final bool isNew;
 }
 
 class AppFeatureGroup {
@@ -38,27 +46,43 @@ const appFeatureGroups = <AppFeatureGroup>[
           'times, repeats and !high are understood.',
     ),
     AppFeature(
-      Icons.view_week_outlined,
-      'Home day strip',
-      "See today's tasks, or tap any day this week without leaving the page.",
+      Icons.search,
+      'Search',
+      'Find any task by a word or a category, done and undated ones too.',
     ),
     AppFeature(
-      Icons.swipe,
-      'Swipe and long-press',
-      'Swipe right to finish, left to delete; long-press to move a task to '
-          'tomorrow, Monday or any date.',
+      Icons.touch_app_outlined,
+      'Long-press',
+      'Move a task to tomorrow, Monday or any date, star or delete it.',
     ),
     AppFeature(
       Icons.event_busy,
       'Missed tasks',
-      'One tap moves everything that slipped to today, with undo.',
+      'One tap moves what slipped to today, or to the next days when today is full (5 tasks a day).',
+    ),
+    AppFeature(
+      Icons.home_outlined,
+      'Today',
+      'The start page follows your day: plan the first task in the morning, see the next one during the day, settle what is left in the evening. The whole day sits on one line.',
+      isNew: true,
+    ),
+    AppFeature(
+      Icons.water_drop_outlined,
+      'Water, sleep and mood',
+      'Log them with one tap on Today. Water has a 3 L goal you can change and an alert at 7 PM; bedtime and wake-up show how long you slept.',
+      isNew: true,
+    ),
+    AppFeature(
+      Icons.flag_outlined,
+      'Monthly goals',
+      'Steps, days of a habit, or an amount. See if you are on track, spread the steps over the month, put the next one on today and carry unfinished goals over.',
+      isNew: true,
     ),
     AppFeature(
       Icons.calendar_month,
       'Calendar',
-      'Day, week and month tiles; list and calendar side by side on tablets. '
-          'Public holidays for your country are fetched from the internet each '
-          'time (only the year and country are sent) and saved for offline.',
+      'Day, week and month. Hold a task and drag it to another day or hour, tap a free hour to add one, and give a day to everything under "To plan". Public holidays of your country are fetched from the internet (only the year and the country are sent).',
+      isNew: true,
     ),
     AppFeature(
       Icons.dashboard_customize_outlined,
@@ -95,31 +119,38 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.timer_outlined,
       'Pomodoro',
-      'Focus blocks and breaks; the time is saved per task.',
+      'Rounds of focus and breaks, with a plan of sessions per task, a daily goal and an optional sound. The timer runs on while you use other pages.',
+      isNew: true,
+    ),
+    AppFeature(
+      Icons.history,
+      'Focus history',
+      'Every timer of the week, day by day against your goal, with the task it was for and whether it was stopped early.',
+      isNew: true,
     ),
     AppFeature(
       Icons.self_improvement,
       'Focus clock',
-      'Full-screen clock with a ring of ticking seconds and the next event, and study, gym and '
-          'meditation modes with sound (or your own song).',
+      'A full-screen flip clock whose digits fill up as time passes. It shows your free time until the next task, runs the Pomodoro timer, and has study, gym and calm music or your own song. Black or in the app colours.',
+      isNew: true,
     ),
     AppFeature(
       Icons.block,
       'Focus blocking',
-      'Cover apps like Instagram and WhatsApp while you focus, silence '
-          'their notifications, and block on a schedule.',
+      'Cover apps like Instagram and WhatsApp while you focus, silence their notifications, and block on a schedule or with one switch on the Focus clock.',
     ),
   ]),
   AppFeatureGroup('Track your progress', Icons.insights_outlined, [
     AppFeature(
       Icons.local_fire_department_outlined,
       'Habits',
-      'Streaks with rest days, a week of dots, and a 30-day rate.',
+      'Streaks with rest days, the week from Monday to Sunday, a 30-day rate and the monthly goal of a habit.',
     ),
     AppFeature(
       Icons.show_chart,
       'Progress',
-      'Year heatmap, streaks, this week and your completion rate.',
+      'Week: score, streak, what stands out, goals, habits, water and sleep. Month: done and planned, by category and by month. Year: heatmap and totals.',
+      isNew: true,
     ),
     AppFeature(
       Icons.insights_outlined,
@@ -131,23 +162,24 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.sticky_note_2_outlined,
       'Notes',
-      'Colour, pin, search; saved as you type.',
+      'Colour, pin, search; saved as you type. One tap makes a task of a '
+          'note.',
     ),
     AppFeature(
       Icons.account_balance_wallet_outlined,
       'Money',
-      'What is left this month, expenses by category, monthly bills to tick '
-          'off and income. Stays on your device.',
+      'What you can spend a day, everyday spending by day, what you keep at this pace, bills to pay and income. Tap a category to see its expenses. Stays on your device.',
+      isNew: true,
     ),
     AppFeature(
       Icons.attach_file,
       'Attachments',
-      'Keep photos and files with a task.',
+      'Keep photos and files with a task. They stay on this device: backups do not include them.',
     ),
     AppFeature(
       Icons.category_outlined,
       'Categories',
-      'Group tasks by colour and filter the home page.',
+      'Group tasks by colour; tap one to see its tasks.',
     ),
   ]),
   AppFeatureGroup('Home screen', Icons.widgets_outlined, [
@@ -160,9 +192,11 @@ const appFeatureGroups = <AppFeatureGroup>[
   AppFeatureGroup('Make it yours', Icons.palette_outlined, [
     AppFeature(
       Icons.palette_outlined,
-      '5 calm themes',
-      'Paper, Sage, Mist, Sand and a warm Night shift: muted colours and soft '
-          'text, made to be easy on the eyes.',
+      'Daylight, Glass + 5 calm themes',
+      'Daylight (default): white cards on soft lavender light, navy and '
+          'lime. Glass: frosted cards on indigo and peach light. Or '
+          'Paper, Sage, Mist, Sand and a warm Night shift: muted and easy on '
+          'the eyes.',
     ),
     AppFeature(
       Icons.photo_outlined,
@@ -177,7 +211,7 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.tablet_mac,
       'Made for every screen',
-      'Phone to tablet, large text, and a pull-out side bar.',
+      'Phone and tablet, upright or sideways, also with large text.',
     ),
   ]),
   AppFeatureGroup('Privacy and your data', Icons.lock_outline, [
@@ -194,8 +228,7 @@ const appFeatureGroups = <AppFeatureGroup>[
     AppFeature(
       Icons.cloud_upload_outlined,
       'Backup and restore',
-      'To a file, Google Drive or OneDrive, automatically when you close the app or sign out; '
-          'restore with a safety copy first.',
+      'To a file or to Google Drive, by itself when you close the app or sign out. A safety copy is made before every restore.',
     ),
     AppFeature(
       Icons.file_download_outlined,
@@ -204,25 +237,20 @@ const appFeatureGroups = <AppFeatureGroup>[
     ),
     AppFeature(
       Icons.undo,
-      'Undo and recovery',
-      'Deleted tasks, notes and habits can be undone.',
+      'Undo',
+      'Deleted tasks, notes, habits, goals and expenses can be brought back right after.',
     ),
   ]),
   AppFeatureGroup('Accounts', Icons.person_outline, [
     AppFeature(
       Icons.mail_outline,
-      'One-tap sign in',
-      'Continue with Google. Outlook, Apple and Yahoo are coming soon.',
+      'Sign in with Google',
+      'Continue with your Google account; no extra password.',
     ),
     AppFeature(
       Icons.fingerprint,
-      'Faster login',
-      'Save your login and unlock it with your fingerprint or screen lock.',
-    ),
-    AppFeature(
-      Icons.lock_reset,
-      'Forgot password',
-      'A temporary password is emailed; you choose a new one in the app.',
+      'Quick unlock',
+      'Come back with your fingerprint or face after signing out.',
     ),
   ]),
 ];

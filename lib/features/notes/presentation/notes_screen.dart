@@ -1,13 +1,19 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/layout/responsive.dart';
 import '../../../core/theme/handwriting.dart';
-import '../../../core/widgets/glass.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/theme/harmonize.dart';
+import '../../../core/widgets/soft_ui.dart';
+import '../../../core/widgets/popup.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../../core/widgets/fade_slide_in.dart';
+import '../../shell/presentation/top_nav.dart';
+import '../../tasks/domain/task.dart' show TaskDraft;
+import '../../tasks/presentation/providers/task_providers.dart';
 import '../domain/note.dart';
 import 'note_providers.dart';
 
@@ -32,69 +38,77 @@ class NotesScreen extends ConsumerStatefulWidget {
 }
 
 class _NotesScreenState extends ConsumerState<NotesScreen> {
-  bool _searching = false;
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
+    final all = notes.value ?? const <Note>[];
+    final list = [
+      for (final n in all)
+        if (n.matches(_query)) n,
+    ];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notes'),
-        actions: [
-          IconButton(
-            tooltip: _searching ? 'Close search' : 'Search notes',
-            icon: Icon(
-              _searching ? CupertinoIcons.xmark : CupertinoIcons.search,
-            ),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _query = '';
-            }),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: null,
-        tooltip: 'New note',
-        onPressed: () => context.push('/notes/new'),
-        child: const Icon(CupertinoIcons.square_pencil),
-      ),
-      body: Column(
-        children: [
-          if (_searching)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
-                autofocus: true,
-                onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(
-                  hintText: 'Search notes',
-                  prefixIcon: Icon(CupertinoIcons.search),
-                  isDense: true,
-                ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+          children: [
+            MainPageHeader(
+              left: const PageTitle('Notes'),
+              right: PageAction(
+                'New note',
+                tooltip: 'New note',
+                onPressed: () => context.push('/notes/new'),
               ),
             ),
-          Expanded(
-            child: notes.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Something went wrong: $e')),
-              data: (all) {
-                final list = [
-                  for (final n in all)
-                    if (n.matches(_query)) n,
-                ];
-                if (list.isEmpty) {
-                  return _Empty(searching: _query.isNotEmpty);
-                }
-                return _Grid(notes: list);
-              },
-            ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            if (all.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: const InputDecoration(
+                      hintText: 'Search notes',
+                      prefixIcon: Icon(CupertinoIcons.search),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            if (notes.hasError)
+              Text('Something went wrong: ${notes.error}')
+            else if (!notes.hasValue)
+              const Center(child: CircularProgressIndicator())
+            else if (list.isEmpty)
+              _Empty(searching: _query.isNotEmpty)
+            else
+              _Grid(notes: list),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Puts what a note is about on the "To plan" list of the calendar.
+Future<void> noteToTask(BuildContext context, WidgetRef ref, Note note) async {
+  final repo = ref.read(taskRepositoryProvider);
+  final id = await repo.createTask(
+    TaskDraft(
+      title: note.heading,
+      notes: note.preview.isEmpty ? null : note.preview,
+    ),
+  );
+  if (!context.mounted) return;
+  await showUndoPopup(
+    context,
+    message: 'Added as a task. Give it a day under Calendar, To plan.',
+    onUndo: () => repo.deleteTask(id),
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -125,7 +139,7 @@ class _Empty extends StatelessWidget {
             Text(
               searching
                   ? 'Try another word.'
-                  : 'Tap the pencil to write your first note.',
+                  : 'Tap + to write your first note.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -155,20 +169,21 @@ class _Grid extends StatelessWidget {
     ];
 
     Widget label(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
       child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1.4,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        text,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800),
       ),
     );
 
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = box.maxWidth >= 900 ? 3 : (box.maxWidth >= 360 ? 2 : 1);
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final columns = Responsive.columns(
+          box.maxWidth / scale,
+          minTile: 170,
+        ).clamp(1, box.maxWidth >= 1200 ? 4 : (box.maxWidth >= 700 ? 3 : 2));
         Widget masonry(List<Note> list, int offset) {
           final cols = List.generate(columns, (_) => <Widget>[]);
           for (var i = 0; i < list.length; i++) {
@@ -180,19 +195,19 @@ class _Grid extends StatelessWidget {
               ),
             );
           }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final c in cols) Expanded(child: Column(children: c)),
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, c) in cols.indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(child: Column(children: c)),
               ],
-            ),
+            ],
           );
         }
 
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (pinned.isNotEmpty) ...[label('Pinned'), masonry(pinned, 0)],
             if (pinned.isNotEmpty && others.isNotEmpty) label('Others'),
@@ -211,56 +226,95 @@ class _NoteCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
     final preview = note.preview;
+    final color = note.colorValue == null
+        ? null
+        : harmonize(Color(note.colorValue!), t.colorScheme);
+    final radius = BorderRadius.circular(22);
     return Padding(
-      padding: const EdgeInsets.all(4),
-      child: GlassCard(
-        radius: 22,
-        padding: const EdgeInsets.all(14),
-        blur: false,
-        tint: note.colorValue == null ? null : Color(note.colorValue!),
-        onTap: () => context.push('/notes/${note.id}'),
-        onLongPress: () => showNoteActions(context, ref, note),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    note.heading.isEmpty ? 'Empty note' : note.heading,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InnerCard(
+        padding: EdgeInsets.zero,
+        child: Material(
+          // The colour of the note as a soft tint of the whole card.
+          color: color?.withValues(alpha: 0.14) ?? Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => context.push('/notes/${note.id}'),
+            onLongPress: () => showNoteActions(context, ref, note),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.heading.isEmpty ? 'Empty note' : note.heading,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (note.isPinned)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8, top: 2),
+                          child: Icon(
+                            CupertinoIcons.pin_fill,
+                            size: 16,
+                            color: t.colorScheme.primary,
+                            semanticLabel: 'Pinned',
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (preview.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      preview,
+                      maxLines: 8,
+                      overflow: TextOverflow.ellipsis,
+                      style: handwriting(
+                        t.textTheme.bodySmall?.copyWith(color: muted),
+                        size: 19,
+                      ),
                     ),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          DateFormat.MMMd().format(note.updatedAt.toLocal()),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.bodySmall?.copyWith(color: muted),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Make a task of it',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                        ),
+                        icon: Icon(
+                          CupertinoIcons.checkmark_circle,
+                          size: 20,
+                          color: muted,
+                        ),
+                        onPressed: () => noteToTask(context, ref, note),
+                      ),
+                    ],
                   ),
-                ),
-                if (note.isPinned)
-                  Icon(
-                    CupertinoIcons.pin_fill,
-                    size: 16,
-                    color: theme.colorScheme.primary,
-                    semanticLabel: 'Pinned',
-                  ),
-              ],
-            ),
-            if (preview.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                preview,
-                maxLines: 8,
-                overflow: TextOverflow.ellipsis,
-                style: handwriting(
-                  theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  size: 19,
-                ),
+                ],
               ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -270,64 +324,52 @@ class _NoteCard extends ConsumerWidget {
 /// Long-press popup for a note: pin, open, delete.
 Future<void> showNoteActions(BuildContext context, WidgetRef ref, Note note) {
   final repo = ref.read(noteRepositoryProvider);
-  final scheme = Theme.of(context).colorScheme;
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(
-              note.heading.isEmpty ? 'Empty note' : note.heading,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(sheet).textTheme.titleMedium,
-            ),
-          ),
-          ListTile(
-            leading: Icon(
-              note.isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
-            ),
-            title: Text(note.isPinned ? 'Unpin' : 'Pin to top'),
-            onTap: () {
-              Navigator.pop(sheet);
-              repo.setPinned(note.id, !note.isPinned);
-            },
-          ),
-          ListTile(
-            leading: const Icon(CupertinoIcons.pencil),
-            title: const Text('Open'),
-            onTap: () {
-              Navigator.pop(sheet);
-              context.push('/notes/${note.id}');
-            },
-          ),
-          ListTile(
-            leading: Icon(CupertinoIcons.trash, color: scheme.error),
-            title: Text('Delete', style: TextStyle(color: scheme.error)),
-            onTap: () async {
-              Navigator.pop(sheet);
-              final sure = await confirmDelete(
-                context,
-                title: 'Delete this note?',
-                message: 'You can undo it right after.',
-              );
-              if (!sure) return;
-              await repo.deleteNote(note.id);
-              if (!context.mounted) return;
-              showUndoPopup(
-                context,
-                message: 'Note deleted',
-                onUndo: () => repo.restoreNote(note.id),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
+  return showPopup<void>(
+    context,
+    builder: (popup) => Popup(
+      title: note.heading.isEmpty ? 'Empty note' : note.heading,
+      children: [
+        PopupRow(
+          icon: note.isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
+          title: note.isPinned ? 'Unpin' : 'Pin to top',
+          onTap: () {
+            Navigator.pop(popup);
+            repo.setPinned(note.id, !note.isPinned);
+          },
+        ),
+        PopupRow(
+          icon: CupertinoIcons.checkmark_circle,
+          title: 'Make a task of it',
+          onTap: () {
+            Navigator.pop(popup);
+            noteToTask(context, ref, note);
+          },
+        ),
+        PopupRow(
+          icon: CupertinoIcons.pencil,
+          title: 'Open',
+          onTap: () {
+            Navigator.pop(popup);
+            context.push('/notes/${note.id}');
+          },
+        ),
+        const Divider(height: 13),
+        PopupRow(
+          icon: CupertinoIcons.trash,
+          title: 'Delete',
+          danger: true,
+          onTap: () async {
+            Navigator.pop(popup);
+            await repo.deleteNote(note.id);
+            if (!context.mounted) return;
+            showUndoPopup(
+              context,
+              message: 'Note deleted',
+              onUndo: () => repo.restoreNote(note.id),
+            );
+          },
+        ),
+      ],
     ),
   );
 }

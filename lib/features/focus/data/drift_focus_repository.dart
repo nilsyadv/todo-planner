@@ -18,6 +18,7 @@ class DriftFocusRepository implements FocusRepository {
     String? taskId,
     required DateTime startedAt,
     required int seconds,
+    int? plannedSeconds,
   }) async {
     if (seconds <= 0) return;
     final now = _now();
@@ -31,6 +32,7 @@ class DriftFocusRepository implements FocusRepository {
             taskId: Value(taskId),
             startedAt: startedAt,
             seconds: seconds,
+            plannedSeconds: Value(plannedSeconds),
           ),
         );
   }
@@ -47,6 +49,85 @@ class DriftFocusRepository implements FocusRepository {
       return out;
     });
   }
+
+  @override
+  Stream<List<FocusSession>> watchBetween(DateTime start, DateTime end) {
+    final f = _db.focusSessions;
+    final q =
+        _db.select(f).join([
+            leftOuterJoin(_db.tasks, _db.tasks.id.equalsExp(f.taskId)),
+          ])
+          ..where(
+            f.deletedAt.isNull() &
+                f.startedAt.isBiggerOrEqualValue(start) &
+                f.startedAt.isSmallerThanValue(end),
+          )
+          ..orderBy([OrderingTerm.asc(f.startedAt)]);
+    return q.watch().map(
+      (rows) => [
+        for (final row in rows)
+          () {
+            final r = row.readTable(f);
+            final task = row.readTableOrNull(_db.tasks);
+            return FocusSession(
+              startedAt: r.startedAt.toLocal(),
+              seconds: r.seconds,
+              plannedSeconds: r.plannedSeconds,
+              taskId: r.taskId,
+              title: task?.title,
+              categoryId: task?.categoryId,
+            );
+          }(),
+      ],
+    );
+  }
+
+  @override
+  Stream<Map<String, int>> watchPlan(String day) {
+    final q = _db.select(_db.focusPlans)
+      ..where(
+        (p) =>
+            p.deletedAt.isNull() &
+            p.day.equals(day) &
+            p.sessions.isBiggerThanValue(0),
+      )
+      ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]);
+    return q.watch().map(
+      (rows) => {for (final r in rows) r.taskId: r.sessions},
+    );
+  }
+
+  @override
+  Future<void> setPlan(String taskId, String day, int sessions) =>
+      _db.transaction(() async {
+        final now = _now();
+        final changed =
+            await (_db.update(_db.focusPlans)..where(
+                  (p) =>
+                      p.taskId.equals(taskId) &
+                      p.day.equals(day) &
+                      p.deletedAt.isNull(),
+                ))
+                .write(
+                  FocusPlansCompanion(
+                    sessions: Value(sessions),
+                    updatedAt: Value(now),
+                  ),
+                );
+        if (changed > 0) return;
+        await _db
+            .into(_db.focusPlans)
+            .insert(
+              FocusPlansCompanion.insert(
+                id: _uuid.v4(),
+                createdAt: now,
+                updatedAt: now,
+                taskId: taskId,
+                day: day,
+                sessions: sessions,
+              ),
+            );
+      });
 
   @override
   Future<int> secondsBetween(DateTime start, DateTime end) async {

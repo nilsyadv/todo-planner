@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/date_time_popup.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../../core/notifications/notification_providers.dart';
 import '../../auth/data/saved_login.dart';
@@ -68,9 +69,7 @@ class SettingsScreen extends ConsumerWidget {
             child: ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Theme'),
-              subtitle: const Text(
-                'Wallpaper, colors, font, app icon and the Jarvis look',
-              ),
+              subtitle: const Text('Colours, wallpaper, font and app icon'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/theme'),
             ),
@@ -253,7 +252,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.category_outlined),
                   title: const Text('Categories'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/categories'),
+                  onTap: () => context.go('/library'),
                 ),
               ],
             ),
@@ -414,11 +413,12 @@ class _TimeRow extends StatelessWidget {
         icon: const Icon(Icons.schedule, size: 18),
         label: Text('$label: ${_timeLabel(context, minutes)}'),
         onPressed: () async {
-          final picked = await showTimePicker(
-            context: context,
-            initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+          final picked = await pickTime(
+            context,
+            title: label,
+            minutes: minutes,
           );
-          if (picked != null) onPick(picked.hour * 60 + picked.minute);
+          if (picked != null) onPick(picked);
         },
       ),
     ),

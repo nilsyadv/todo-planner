@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/theme/wallpaper.dart';
+import '../../../core/widgets/soft_ui.dart';
 import '../domain/app_features.dart';
+import '../domain/quick_guide.dart';
 
 /// "1.0.0 (10032)", or empty when the platform cannot say (tests).
 final appVersionProvider = FutureProvider.autoDispose<String>((ref) async {
@@ -16,7 +18,15 @@ final appVersionProvider = FutureProvider.autoDispose<String>((ref) async {
   }
 });
 
-/// About: what the app is, its version, and everything it can do.
+/// Opens a page of the quick guide. The main pages are tabs of the shell, so
+/// they are gone to; the others open on top, with a back arrow to here.
+void _open(BuildContext context, String path) {
+  const onTop = {'/tasks/new', '/focus', '/focus-blocking', '/backup'};
+  onTop.contains(path) ? context.push(path) : context.go(path);
+}
+
+/// About: what the app is, its version, a quick guide and everything it can
+/// do.
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
@@ -31,6 +41,18 @@ class AboutScreen extends ConsumerWidget {
       shape: cardShape(context),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
+    );
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          letterSpacing: 1.4,
+          fontWeight: FontWeight.w700,
+          color: scheme.primary,
+        ),
+      ),
     );
 
     return Scaffold(
@@ -92,17 +114,20 @@ class AboutScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-            child: Text(
-              'EVERYTHING IT CAN DO  ·  $featureCount FEATURES',
-              style: theme.textTheme.labelSmall?.copyWith(
-                letterSpacing: 1.4,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
+          heading('QUICK GUIDE'),
+          const SizedBox(height: 6),
+          card([
+            for (final g in quickGuide)
+              ListTile(
+                leading: Icon(g.icon),
+                title: Text(g.title),
+                subtitle: Text(g.text),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _open(context, g.path),
               ),
-            ),
-          ),
+          ]),
+          const SizedBox(height: 24),
+          heading('EVERYTHING IT CAN DO  ·  $featureCount FEATURES'),
           for (final group in appFeatureGroups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
@@ -123,7 +148,15 @@ class AboutScreen extends ConsumerWidget {
               for (final f in group.features)
                 ListTile(
                   leading: Icon(f.icon),
-                  title: Text(f.title),
+                  title: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(f.title),
+                      if (f.isNew) TagPill('New', color: scheme.primary),
+                    ],
+                  ),
                   subtitle: Text(f.description),
                 ),
             ]),

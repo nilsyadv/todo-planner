@@ -25,51 +25,51 @@ const tourPages = <TourPage>[
     title: 'Welcome to TODO Planner',
     body: 'Plan your day and keep your focus. Everything is free.',
     points: [
-      'Works offline: your data stays on your phone',
+      'Works offline: your data stays on your device',
       'No ads, no subscription',
-      'Back up to Google Drive or OneDrive when you want',
+      'Back up to Google Drive or to a file when you want',
     ],
   ),
   TourPage(
     icon: Icons.today,
-    title: 'Your day at a glance',
+    title: 'Today follows your day',
     body:
-        'The home page shows what is on today. Tap a day in the strip to see '
-        'that day without leaving the page.',
+        'Plan in the morning, see what is next, and settle what is left in '
+        'the evening.',
     points: [
-      'Swipe a task right to finish it, left to delete it',
-      'Long-press to move it to tomorrow or Monday',
       'Type "Call mum tomorrow at 6pm": the date and time are understood',
+      'Hold a task to move, star or delete it',
+      'Log water, sleep, mood and habits with one tap',
     ],
   ),
   TourPage(
-    icon: Icons.alarm,
-    title: 'Reminders that really ring',
-    body: 'Reminders ring like an alarm, even with the phone locked.',
+    icon: Icons.calendar_month,
+    title: 'Plan the week and the month',
+    body: 'Give your tasks a day, and your month a goal.',
     points: [
-      'Snooze for 5, 10, 30 minutes or an hour',
-      '"Ring again until done" repeats a missed reminder',
-      'Optional morning plan and evening check-in',
+      'Calendar: hold a task and drag it to a day or an hour',
+      'Goals: small steps, spread over the month',
+      'Reminders ring like an alarm, even with the screen locked',
     ],
   ),
   TourPage(
     icon: Icons.timer_outlined,
     title: 'Stay focused',
-    body: 'Work in focus blocks and keep distractions out.',
+    body: 'Work in rounds and keep distractions out.',
     points: [
-      'Pomodoro timer that logs focus time per task',
-      'Focus clock with study, gym and meditation sounds',
+      'Pomodoro with a plan and a history of every timer',
+      'A full-screen flip clock with study, gym and calm music',
       'Block apps like Instagram and WhatsApp, on a schedule too',
     ],
   ),
   TourPage(
-    icon: Icons.local_fire_department_outlined,
-    title: 'Habits, notes and progress',
-    body: 'Build streaks, jot things down and see how your week went.',
+    icon: Icons.insights_outlined,
+    title: 'Habits, money and progress',
+    body: 'Small things every day, and how they add up.',
     points: [
       'Habits with streaks and rest days',
-      'Notes, photos and files on tasks',
-      'A weekly review and a year heatmap in Progress',
+      'Money shows what you can spend a day',
+      'Progress by week, month and year',
     ],
   ),
   TourPage(
@@ -77,9 +77,9 @@ const tourPages = <TourPage>[
     title: 'Make it yours',
     body: 'Pick a look, lock the app, and keep your data safe.',
     points: [
-      '12 themes, including the clean white Sendcircle',
+      '7 themes, your own wallpaper and font',
       'Fingerprint or screen lock for the app',
-      'Export to CSV or PDF, restore from a backup',
+      'Settings > About has a quick guide',
     ],
   ),
 ];

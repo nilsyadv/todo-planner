@@ -32,6 +32,27 @@ BoxDecoration glassDecoration(
       ),
     );
   }
+  if (theme.extension<WallpaperTheme>()?.motif == WallpaperMotif.daylight) {
+    // Daylight: a soft white panel, a bright rim and a barely-there shadow.
+    return BoxDecoration(
+      color: dark
+          ? Colors.white.withValues(alpha: 0.06 * strength)
+          : Colors.white.withValues(alpha: 0.62 * strength),
+      borderRadius: BorderRadius.circular(radius + 2),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: dark ? 0.10 : 0.95),
+      ),
+      boxShadow: shadow
+          ? [
+              BoxShadow(
+                color: const Color(0xFF1B2150).withValues(alpha: 0.05),
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+              ),
+            ]
+          : null,
+    );
+  }
   final hi = dark ? 0.13 : 0.86;
   final lo = dark ? 0.05 : 0.40;
   return BoxDecoration(

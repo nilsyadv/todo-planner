@@ -15,7 +15,9 @@ import 'package:planner/features/tasks/presentation/widgets/calendar_entry_tile.
 import 'package:planner/features/holidays/domain/holiday.dart';
 import 'package:planner/features/holidays/presentation/holiday_providers.dart';
 import 'package:planner/features/tasks/presentation/widgets/month_tiles.dart';
+import 'package:planner/features/tasks/presentation/widgets/week_time_grid.dart';
 
+import 'support/drawer_nav.dart';
 import 'support/fake_holidays.dart';
 
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -77,8 +79,9 @@ void main() {
 
   /// Pages are reached from the side bar. ("Mine" is now "Progress".)
   Future<void> openTab(WidgetTester tester, String label) async {
+    if (label == 'Calendar') return openFromTop(tester, label);
     final name = label == 'Mine' ? 'Progress' : label;
-    await tester.tap(find.byTooltip('Menu').first);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     final item = find.descendant(
       of: find.byType(Drawer),
@@ -169,7 +172,7 @@ void main() {
     await shutDown(tester);
   });
 
-  testWidgets('week view shows one row and the toggle switches', (
+  testWidgets('week view is a time grid; Month goes back to tiles', (
     tester,
   ) async {
     await add('Today task', today);
@@ -177,16 +180,17 @@ void main() {
     await openTab(tester, 'Calendar');
 
     await setMode(tester, 'Week');
-    expect(tester.widget<MonthTiles>(find.byType(MonthTiles)).weekOnly, isTrue);
+    expect(find.byType(WeekTimeGrid), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(CalendarEntryTile),
+        of: find.byType(TimeGridEvent),
         matching: find.text('Today task'),
       ),
       findsOneWidget,
     );
 
     await setMode(tester, 'Month');
+    expect(find.byType(WeekTimeGrid), findsNothing);
     expect(
       tester.widget<MonthTiles>(find.byType(MonthTiles)).weekOnly,
       isFalse,
@@ -246,13 +250,18 @@ void main() {
     await pumpApp(tester);
     await openTab(tester, 'Mine');
 
-    expect(find.text('1 of 2'), findsOneWidget); // today
-    expect(find.text('1 to go'), findsOneWidget);
-    expect(find.text('1 day'), findsNWidgets(2)); // current + best streak
-    expect(find.text('This week'), findsOneWidget);
-    expect(find.text('1 of 2 done'), findsOneWidget); // week summary
-    expect(find.text('50%'), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp(r'1 of 2 done today')), findsOneWidget);
+    expect(find.text('Weekly score'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget); // 50
+    expect(
+      find.text('1 of 2 tasks so far, 1 more than last week by now'),
+      findsOneWidget,
+    );
+    expect(find.text('1 day'), findsOneWidget); // streak
+    expect(find.text('Best 1'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('1 of 2 done')), findsOneWidget);
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('50%'), findsOneWidget);
 
     await shutDown(tester);
     semantics.dispose();
@@ -265,39 +274,39 @@ void main() {
     await repo.setDone(id, true);
     await pumpApp(tester);
     await openTab(tester, 'Mine');
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
     expect(find.text('1 task completed in the last year'), findsOneWidget);
     expect(find.text('Less'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
+    // The heatmap legend and the navigation.
+    expect(find.text('More'), findsNWidgets(2));
     await shutDown(tester);
   });
 
-  testWidgets('Progress: heatmap on top, four cards in a 2 x 2 grid', (
+  testWidgets('Progress: week, month and year each show their own cards', (
     tester,
   ) async {
     await add('Done', today);
     await pumpApp(tester);
     await openTab(tester, 'Progress');
-    Rect r(String t) => tester.getRect(
-      find.ancestor(of: find.text(t), matching: find.byType(Card)).first,
-    );
-    final heat = tester.getRect(
-      find
-          .ancestor(
-            of: find.textContaining('completed in the last year'),
-            matching: find.byType(Card),
-          )
-          .first,
-    );
-    final today_ = r('Today');
-    final streak = r('Streak');
-    final week = r('This week');
-    final overall = r('Overall');
-    expect(heat.width, greaterThan(today_.width * 1.8), reason: 'full width');
-    expect(today_.top, greaterThan(heat.bottom - 1));
-    expect((today_.top - streak.top).abs(), lessThan(1), reason: 'same row');
-    expect((week.top - overall.top).abs(), lessThan(1), reason: 'same row');
-    expect(week.top, greaterThan(today_.bottom - 1), reason: 'second row');
-    expect((today_.left - week.left).abs(), lessThan(1), reason: 'same column');
+    const week = ['What stands out', 'Habits this week', 'Tasks by day'];
+    const month = ['Completion', 'Done by category', 'Goals reached'];
+    void only(List<String> on, List<String> off) {
+      for (final x in on) {
+        expect(find.text(x, skipOffstage: false), findsOneWidget, reason: x);
+      }
+      for (final x in off) {
+        expect(find.text(x, skipOffstage: false), findsNothing, reason: x);
+      }
+    }
+
+    only(week, [...month, 'Overall']);
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    only(month, [...week, 'Overall']);
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    only(['Overall'], [...week, ...month]);
     await shutDown(tester);
   });
 
@@ -305,7 +314,7 @@ void main() {
     await pumpApp(tester);
     await openTab(tester, 'Mine');
     expect(find.textContaining('Give your tasks a due date'), findsOneWidget);
-    expect(find.text('Nothing scheduled today.'), findsOneWidget);
+    expect(find.textContaining('Nothing yet.'), findsOneWidget);
     await shutDown(tester);
   });
 }

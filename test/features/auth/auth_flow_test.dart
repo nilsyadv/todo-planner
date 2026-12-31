@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/core/widgets/ribbon_loader.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/features/auth/data/auth_gateway.dart';
 import 'package:planner/features/auth/domain/account.dart';
 
@@ -30,7 +34,7 @@ void main() {
 
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
-    expect(find.text("What's up, Olivia!"), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(app.accounts.account?.email, 'olivia@example.com');
     await app.shutDown(tester);
   });
@@ -55,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Menu').first);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     final out = find.descendant(
       of: find.byType(Drawer),
@@ -72,7 +76,7 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
     expect(find.text('Create your account'), findsNothing);
-    expect(find.text("What's up, Olivia!"), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await app.shutDown(tester);
   });
 
@@ -107,7 +111,7 @@ void main() {
   testWidgets('sign out from the side bar returns to login', (tester) async {
     final app = TestApp();
     await app.pump(tester);
-    await tester.tap(find.byTooltip('Menu').first);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     final item = find.descendant(
       of: find.byType(Drawer),
@@ -124,11 +128,57 @@ void main() {
     await app.shutDown(tester);
   });
 
+  for (final calm in [false, true]) {
+    testWidgets('the sign-out wait shows the ribbon (less motion: $calm)', (
+      tester,
+    ) async {
+      final app = TestApp();
+      final gate = app.auth.signOutGate = Completer<void>();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'Settings');
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      if (calm) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+      }
+      // The smallest screen with the largest font must hold it too.
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RibbonLoader), findsOneWidget);
+      final box = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byType(RibbonLoader),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(box.color, Colors.transparent);
+      expect((box.shape! as RoundedRectangleBorder).side, BorderSide.none);
+      expect(find.text('Signing out…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final before = _ribbon(tester);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(_ribbon(tester) == before, calm);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(RibbonLoader), findsNothing);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      await app.shutDown(tester);
+    });
+  }
+
   testWidgets('a remembered account skips login', (tester) async {
     final app = TestApp();
     await app.pump(tester);
     expect(find.text('Continue with Google'), findsNothing);
-    expect(find.text("What's up, Olivia!"), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await app.shutDown(tester);
   });
 
@@ -166,3 +216,17 @@ void main() {
     expect(decodeJwtClaims(null), isEmpty);
   });
 }
+
+/// Where the ribbon is in its round.
+double _ribbon(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(
+      find.descendant(
+        of: find.byType(RibbonLoader),
+        matching: find.byType(CustomPaint),
+      ),
+    )
+    .map((p) => p.painter)
+    .whereType<RibbonPainter>()
+    .single
+    .progress
+    .value;

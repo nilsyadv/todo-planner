@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/popup.dart';
 import '../../../../core/widgets/undo_popup.dart';
 
 import 'package:intl/intl.dart';
@@ -52,11 +53,11 @@ class _DraftReviewState extends ConsumerState<DraftReview> {
   bool _adding = false;
 
   Future<void> _edit(_Suggestion s) async {
-    final categories = ref.read(categoriesProvider).value ?? const <Category>[];
-    final edited = await showModalBottomSheet<TaskDraft>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    final categories = await ref.read(categoriesProvider.future);
+    if (!mounted) return;
+    final edited = await showPopup<TaskDraft>(
+      context,
+      form: true,
       builder: (_) =>
           _EditSuggestionSheet(draft: s.draft, categories: categories),
     );
@@ -86,7 +87,13 @@ class _DraftReviewState extends ConsumerState<DraftReview> {
     // the app's navigator.
     if (!mounted) return;
     final host = Navigator.of(context, rootNavigator: true).context;
-    router.pop();
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      // Templates are a main page: nothing to close, so show the result.
+      widget.onBack();
+      router.go('/home');
+    }
     if (host.mounted) {
       showNoticePopup(
         host,
@@ -244,56 +251,50 @@ class _EditSuggestionSheetState extends State<_EditSuggestionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.of(context).viewInsets.bottom;
     final items = [
       for (var i = 0; i < _draft.subtaskTitles.length; i++)
         SubtaskItem(id: '$i', title: _draft.subtaskTitles[i], isDone: false),
     ];
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + inset),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _title,
-              maxLength: 200,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            const SizedBox(height: 8),
-            TaskDetailsFields(
-              draft: _draft,
-              categories: widget.categories,
-              onChanged: (d) => setState(() => _draft = d),
-            ),
-            const SizedBox(height: 16),
-            SubtaskEditor(
-              items: items,
-              onAdd: (t) => setState(
-                () => _draft = _draft.copyWith(
-                  subtaskTitles: [..._draft.subtaskTitles, t],
-                ),
+    return Popup(
+      title: 'Edit suggestion',
+      maxWidth: 560,
+      main: FilledButton(
+        onPressed: _title.text.trim().isEmpty
+            ? null
+            : () => Navigator.pop(
+                context,
+                _draft.copyWith(title: _title.text.trim()),
               ),
-              onDelete: (id) => setState(() {
-                final list = [..._draft.subtaskTitles]..removeAt(int.parse(id));
-                _draft = _draft.copyWith(subtaskTitles: list);
-              }),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _title.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                      context,
-                      _draft.copyWith(title: _title.text.trim()),
-                    ),
-              child: const Text('Done'),
-            ),
-          ],
-        ),
+        child: const Text('Done'),
       ),
+      children: [
+        TextField(
+          controller: _title,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(labelText: 'Title'),
+        ),
+        const SizedBox(height: 8),
+        TaskDetailsFields(
+          draft: _draft,
+          categories: widget.categories,
+          onChanged: (d) => setState(() => _draft = d),
+        ),
+        const SizedBox(height: 16),
+        SubtaskEditor(
+          items: items,
+          onAdd: (t) => setState(
+            () => _draft = _draft.copyWith(
+              subtaskTitles: [..._draft.subtaskTitles, t],
+            ),
+          ),
+          onDelete: (id) => setState(() {
+            final list = [..._draft.subtaskTitles]..removeAt(int.parse(id));
+            _draft = _draft.copyWith(subtaskTitles: list);
+          }),
+        ),
+      ],
     );
   }
 }

@@ -1,16 +1,19 @@
+import '../../../../core/widgets/popup.dart';
 import '../../../../core/theme/harmonize.dart';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/layout/responsive.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/wallpaper.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
-import '../../../../core/widgets/fade_slide_in.dart';
-import '../../../../core/widgets/pressable.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../../tasks/domain/task.dart';
 import '../../../tasks/presentation/providers/task_providers.dart';
+import '../../../tasks/presentation/widgets/week_time_grid.dart'
+    show categoryIcon;
 import '../../domain/category.dart';
 import '../providers/category_providers.dart';
 
@@ -20,7 +23,12 @@ String _countText(int n) =>
 /// The categories as cards: colour, name, how many tasks and how far along
 /// they are (a tab of the Categories & templates page).
 class CategoriesView extends ConsumerWidget {
-  const CategoriesView({super.key});
+  const CategoriesView({super.key, required this.header, this.action});
+
+  final Widget header;
+
+  /// Shown next to the count (wide screens).
+  final Widget? action;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,85 +44,69 @@ class CategoriesView extends ConsumerWidget {
       counts[id] = (counts[id] ?? 0) + 1;
       if (t.isDone) done[id] = (done[id] ?? 0) + 1;
     }
-    return categories.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Something went wrong: $e')),
-      data: (list) {
-        if (list.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.label_outline,
-                    size: 56,
-                    color: theme.colorScheme.outline,
-                  ),
-                  const SizedBox(height: 12),
-                  Text('No categories', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Categories group your tasks by colour.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () => editCategory(context, ref, null),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add a category'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final columns = Responsive.columns(
+          box.maxWidth / scale,
+          minTile: 340,
+          max: 3,
+        );
+        final list = categories.value;
         final total = counts.values.fold<int>(0, (a, b) => a + b);
-        return LayoutBuilder(
-          builder: (context, box) {
-            final columns = Responsive.columns(box.maxWidth, minTile: 320);
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-                  child: Text(
-                    '${list.length} ${list.length == 1 ? 'category' : 'categories'}'
-                    ' · ${total == 0 ? 'no tasks yet' : '$total tasks sorted'}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                TileRows(
-                  columns: columns,
-                  gap: 12,
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+          children: [
+            header,
+            if (categories.hasError)
+              Text('Something went wrong: ${categories.error}')
+            else if (list == null)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 12),
+                child: Row(
                   children: [
-                    for (var i = 0; i < list.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: FadeSlideIn(
-                          index: i,
-                          key: ValueKey(list[i].id),
-                          child: _CategoryCard(
-                            category: list[i],
-                            total: counts[list[i].id] ?? 0,
-                            done: done[list[i].id] ?? 0,
-                            onEdit: () => editCategory(context, ref, list[i]),
-                            onDelete: () =>
-                                _confirmDelete(context, ref, list[i]),
-                          ),
-                        ),
+                    Expanded(
+                      child: Text(
+                        list.isEmpty
+                            ? 'No categories yet. They group your tasks by '
+                                  'colour.'
+                            : '${list.length} '
+                                  '${list.length == 1 ? 'category' : 'categories'}, '
+                                  '${total == 0 ? 'no tasks yet' : '$total tasks sorted'}. '
+                                  'Tap one to see its tasks.',
+                        style: muted,
                       ),
+                    ),
+                    ?action,
                   ],
                 ),
-              ],
-            );
-          },
+              ),
+              TileRows(
+                columns: columns,
+                gap: 14,
+                children: [
+                  for (final c in list)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _CategoryCard(
+                        key: ValueKey(c.id),
+                        category: c,
+                        total: counts[c.id] ?? 0,
+                        done: done[c.id] ?? 0,
+                        onOpen: () => context.push('/search?category=${c.id}'),
+                        onEdit: () => editCategory(context, ref, c),
+                        onDelete: () => _confirmDelete(context, ref, c),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
         );
       },
     );
@@ -147,32 +139,17 @@ class CategoriesView extends ConsumerWidget {
   }
 
   /// Tells why the category stays, and what to do about it.
-  Future<void> _blocked(BuildContext context, Category c, int used) {
-    final scheme = Theme.of(context).colorScheme;
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        icon: Icon(Icons.block, color: scheme.error, size: 32),
-        title: Text('Can\'t delete "${c.name}"', textAlign: TextAlign.center),
-        content: Text(
-          used == 1
-              ? '1 task still uses this category. Move it to another '
-                    'category or delete it first.'
-              : '$used tasks still use this category. Move them to another '
-                    'category or delete them first.',
-          textAlign: TextAlign.center,
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _blocked(BuildContext context, Category c, int used) =>
+      tellPopup(
+        context,
+        icon: CupertinoIcons.tag,
+        title: 'Can\'t delete "${c.name}"',
+        message: used == 1
+            ? '1 task still uses this category. Move it to another '
+                  'category or delete it first.'
+            : '$used tasks still use this category. Move them to another '
+                  'category or delete them first.',
+      );
 }
 
 /// Opens the add / edit dialog ([c] null = a new category).
@@ -181,8 +158,9 @@ Future<void> editCategory(
   WidgetRef ref,
   Category? c,
 ) async {
-  final result = await showDialog<({String name, int color})>(
-    context: context,
+  final result = await showPopup<({String name, int color})>(
+    context,
+    form: true,
     builder: (_) => _CategoryDialog(initial: c),
   );
   if (result == null) return;
@@ -194,13 +172,15 @@ Future<void> editCategory(
   }
 }
 
-/// One category: a colour tile with its initial, the name, the count and a
-/// progress bar in its own colour.
+/// One category: icon in its colour, name, count and how much is finished.
+/// Tap to see its tasks.
 class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
+    super.key,
     required this.category,
     required this.total,
     required this.done,
+    required this.onOpen,
     required this.onEdit,
     required this.onDelete,
   });
@@ -208,112 +188,91 @@ class _CategoryCard extends StatelessWidget {
   final Category category;
   final int total;
   final int done;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onOpen, onEdit, onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = harmonize(Color(category.colorValue), scheme);
-    final flat =
-        theme.extension<WallpaperTheme>()?.motif == WallpaperMotif.plain;
-    final initial = category.name.trim().isEmpty
-        ? '?'
-        : category.name.trim().characters.first.toUpperCase();
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    final color = harmonize(Color(category.colorValue), t.colorScheme);
+    final radius = BorderRadius.circular(24);
+    final plain = IconButton.styleFrom(backgroundColor: Colors.transparent);
 
-    return Pressable(
-      scale: 0.98,
+    return InnerCard(
+      radius: 24,
+      padding: EdgeInsets.zero,
       child: Material(
-        color: cardSurface(context),
-        shape: cardShape(context, radius: 22),
-        elevation: flat ? 0 : 5,
-        shadowColor: color.withValues(alpha: 0.35),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
-          onTap: onEdit,
+          borderRadius: radius,
+          onTap: onOpen,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(18, 14, 8, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: flat
-                        ? null
-                        : LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              color,
-                              HSLColor.fromColor(color)
-                                  .withLightness(
-                                    (HSLColor.fromColor(color).lightness - 0.12)
-                                        .clamp(0.0, 1.0),
-                                  )
-                                  .toColor(),
-                            ],
+                Row(
+                  children: [
+                    IconBadge(categoryIcon(category.name), color: color),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            category.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                    color: flat ? color : null,
-                  ),
-                  child: Text(
-                    initial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                          Text(
+                            _countText(total),
+                            style: t.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    IconButton(
+                      tooltip: 'Edit ${category.name}',
+                      style: plain,
+                      icon: const Icon(CupertinoIcons.pencil, size: 20),
+                      onPressed: onEdit,
+                    ),
+                    IconButton(
+                      tooltip: 'Delete ${category.name}',
+                      style: plain,
+                      icon: const Icon(CupertinoIcons.trash, size: 20),
+                      onPressed: onDelete,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        category.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _countText(total),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (total > 0) ...[
-                        const SizedBox(height: 8),
+                if (total > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, right: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(5),
                           child: LinearProgressIndicator(
                             value: done / total,
-                            minHeight: 6,
+                            minHeight: 8,
                             color: color,
                             backgroundColor: color.withValues(alpha: 0.18),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           '$done of $total finished',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                          style: t.textTheme.bodySmall?.copyWith(color: muted),
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Delete ${category.name}',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: onDelete,
-                ),
               ],
             ),
           ),
@@ -346,88 +305,59 @@ class _CategoryDialogState extends State<_CategoryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text(widget.initial == null ? 'New category' : 'Edit category'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // A live preview: how it will look as a card.
-          Center(
-            child: Chip(
-              avatar: CircleAvatar(backgroundColor: Color(_color), radius: 8),
-              label: Text(
-                _name.text.trim().isEmpty ? 'Category name' : _name.text.trim(),
-              ),
-              side: BorderSide(color: Color(_color), width: 1.5),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            autofocus: true,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name'),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-          Text('Colour', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final c in categoryColors)
-                Semantics(
-                  button: true,
-                  selected: _color == c,
-                  label: 'Colour',
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => setState(() => _color = c),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _color == c
-                              ? Theme.of(context).colorScheme.onSurface
-                              : Colors.transparent,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: _color == c
-                          ? const Icon(
-                              Icons.check,
-                              color: Colors.white,
-                              size: 18,
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
+    final tile = Color(_color);
+    return Popup(
+      title: widget.initial == null ? 'New category' : 'Edit category',
+      main: FilledButton(
+        onPressed: _name.text.trim().isEmpty
+            ? null
+            : () => Navigator.pop(context, (
+                name: _name.text.trim(),
+                color: _color,
+              )),
+        child: const Text('Save category'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+      children: [
+        Row(
+          children: [
+            // How it will look on its card.
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: tile,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(
+                categoryIcon(_name.text),
+                color:
+                    ThemeData.estimateBrightnessForColor(tile) ==
+                        Brightness.dark
+                    ? Colors.white
+                    : const Color(0xFF14182F),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: TextField(
+                controller: _name,
+                autofocus: true,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  counterText: '',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: _name.text.trim().isEmpty
-              ? null
-              : () => Navigator.pop(context, (
-                  name: _name.text.trim(),
-                  color: _color,
-                )),
-          child: const Text('Save'),
+        const PopupLabel('Colour'),
+        PopupSwatches(
+          colors: categoryColors,
+          selected: _color,
+          onPick: (c) => setState(() => _color = c),
         ),
       ],
     );

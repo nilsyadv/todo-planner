@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (API 31) backup/transfer rules. The app keeps personal data
+  (tasks, notes, money, sleep/mood/health logs) in a plaintext SQLite file and
+  offers its own Google Drive backup, so we opt out of system cloud backup AND
+  device-to-device transfer rather than let that data leave through a channel
+  the app does not control. allowBackup="false" covers pre-31; this covers 31+.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

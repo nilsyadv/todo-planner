@@ -164,6 +164,7 @@ class DriftTaskRepository implements TaskRepository {
       title: r.title,
       notes: r.notes,
       categoryId: r.categoryId,
+      goalId: r.goalId,
       priority: Priority.fromIndex(r.priority),
       isStarred: r.isStarred,
       isDone: isDone,
@@ -212,6 +213,7 @@ class DriftTaskRepository implements TaskRepository {
               title: d.title.trim(),
               notes: Value(_blankToNull(d.notes)),
               categoryId: Value(d.categoryId),
+              goalId: Value(d.goalId),
               priority: Value(d.priority.index),
               isStarred: Value(d.isStarred),
               dueAt: Value(d.dueAt),
@@ -252,6 +254,7 @@ class DriftTaskRepository implements TaskRepository {
           title: Value(d.title.trim()),
           notes: Value(_blankToNull(d.notes)),
           categoryId: Value(d.categoryId),
+          goalId: Value(d.goalId),
           priority: Value(d.priority.index),
           isStarred: Value(d.isStarred),
           dueAt: Value(d.dueAt),
@@ -410,25 +413,6 @@ class DriftTaskRepository implements TaskRepository {
     final now = _now();
     return (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
       TasksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-    );
-  }
-
-  @override
-  Stream<List<DeletedTask>> watchDeletedTasks() {
-    final query = _db.select(_db.tasks)
-      ..where((t) => t.deletedAt.isNotNull())
-      ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)])
-      ..limit(200);
-    return query.watch().map(
-      (rows) => [
-        for (final r in rows)
-          DeletedTask(
-            id: r.id,
-            title: r.title,
-            deletedAt: r.deletedAt!,
-            dueAt: r.dueAt,
-          ),
-      ],
     );
   }
 
