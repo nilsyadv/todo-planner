@@ -317,6 +317,196 @@ final class AutoBackupServiceProvider
 
 String _$autoBackupServiceHash() => r'9e86c256d4575a15f5255ec4ad0c18ab3a9e1646';
 
+@ProviderFor(offloadStore)
+final offloadStoreProvider = OffloadStoreProvider._();
+
+final class OffloadStoreProvider
+    extends $FunctionalProvider<OffloadStore, OffloadStore, OffloadStore>
+    with $Provider<OffloadStore> {
+  OffloadStoreProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'offloadStoreProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$offloadStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<OffloadStore> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  OffloadStore create(Ref ref) {
+    return offloadStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OffloadStore value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OffloadStore>(value),
+    );
+  }
+}
+
+String _$offloadStoreHash() => r'c94e8bb8638fe28668109c3f5d0e555e894d4277';
+
+/// Offloads this device's data to the cloud on sign-out and restores it on
+/// login (only for an account with a cloud: Google here).
+
+@ProviderFor(offloadService)
+final offloadServiceProvider = OffloadServiceProvider._();
+
+/// Offloads this device's data to the cloud on sign-out and restores it on
+/// login (only for an account with a cloud: Google here).
+
+final class OffloadServiceProvider
+    extends $FunctionalProvider<OffloadService, OffloadService, OffloadService>
+    with $Provider<OffloadService> {
+  /// Offloads this device's data to the cloud on sign-out and restores it on
+  /// login (only for an account with a cloud: Google here).
+  OffloadServiceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'offloadServiceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$offloadServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<OffloadService> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  OffloadService create(Ref ref) {
+    return offloadService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OffloadService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OffloadService>(value),
+    );
+  }
+}
+
+String _$offloadServiceHash() => r'dd6013fc0981693dbc2d62a6641ffc3b42e87b41';
+
+/// Whether this device offloaded its data to the cloud on the last sign-out and
+/// so must restore before the app is usable. Cheap (reads a flag). The gate
+/// shows the app while this is loading or false, so a normal login never waits.
+
+@ProviderFor(deviceOffloaded)
+final deviceOffloadedProvider = DeviceOffloadedProvider._();
+
+/// Whether this device offloaded its data to the cloud on the last sign-out and
+/// so must restore before the app is usable. Cheap (reads a flag). The gate
+/// shows the app while this is loading or false, so a normal login never waits.
+
+final class DeviceOffloadedProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
+    with $FutureModifier<bool>, $FutureProvider<bool> {
+  /// Whether this device offloaded its data to the cloud on the last sign-out and
+  /// so must restore before the app is usable. Cheap (reads a flag). The gate
+  /// shows the app while this is loading or false, so a normal login never waits.
+  DeviceOffloadedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'deviceOffloadedProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$deviceOffloadedHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<bool> create(Ref ref) {
+    return deviceOffloaded(ref);
+  }
+}
+
+String _$deviceOffloadedHash() => r'11fd7ce4344f778071ebf897500d829dae36ddda';
+
+/// Completes once an offloaded device's data has been fetched back from the
+/// cloud. Throws if it cannot (offline, cloud copy missing) — the gate then
+/// keeps the person out of the (empty) app and offers a retry. Watched by the
+/// restore gate only when [deviceOffloadedProvider] is true.
+///
+/// Depends on authController and offloadService; authController depends on
+/// neither, so there is no cycle (unlike reading offload from AuthController).
+
+@ProviderFor(appDataReady)
+final appDataReadyProvider = AppDataReadyProvider._();
+
+/// Completes once an offloaded device's data has been fetched back from the
+/// cloud. Throws if it cannot (offline, cloud copy missing) — the gate then
+/// keeps the person out of the (empty) app and offers a retry. Watched by the
+/// restore gate only when [deviceOffloadedProvider] is true.
+///
+/// Depends on authController and offloadService; authController depends on
+/// neither, so there is no cycle (unlike reading offload from AuthController).
+
+final class AppDataReadyProvider
+    extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
+    with $FutureModifier<void>, $FutureProvider<void> {
+  /// Completes once an offloaded device's data has been fetched back from the
+  /// cloud. Throws if it cannot (offline, cloud copy missing) — the gate then
+  /// keeps the person out of the (empty) app and offers a retry. Watched by the
+  /// restore gate only when [deviceOffloadedProvider] is true.
+  ///
+  /// Depends on authController and offloadService; authController depends on
+  /// neither, so there is no cycle (unlike reading offload from AuthController).
+  AppDataReadyProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'appDataReadyProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$appDataReadyHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<void> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<void> create(Ref ref) {
+    return appDataReady(ref);
+  }
+}
+
+String _$appDataReadyHash() => r'3038da4d626692244cb609affe564dd39d6b3f7d';
+
 /// Backs up when the app is closed or sent to the background (if the
 /// setting is on). Watched once at the app root.
 

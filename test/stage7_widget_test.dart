@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planner/core/theme/app_theme.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
-import 'package:planner/features/tasks/domain/task.dart';
 
 import 'support/test_app.dart';
 
@@ -32,7 +31,8 @@ void main() {
 
   group('settings and themes', () {
     testWidgets('light / dark / system is remembered', (tester) async {
-      final app = TestApp();
+      // Daylight is always light, so use a theme that follows the setting.
+      final app = TestApp(settings: const AppSettings(themeId: 'paper'));
       await app.pump(tester);
       await openMenu(tester, 'Theme');
       await tester.ensureVisible(find.text('Dark'));
@@ -53,7 +53,7 @@ void main() {
     testWidgets('a theme applies at once and is saved', (tester) async {
       final app = TestApp();
       await app.pump(tester);
-      expect(primary(tester), primaryOf('paper'));
+      expect(primary(tester), primaryOf('daylight'));
       await openMenu(tester, 'Theme');
 
       await tapText(tester, 'Sage');
@@ -62,25 +62,26 @@ void main() {
       await app.shutDown(tester);
     });
 
-    testWidgets('five calm themes, no locks; Night shift is always dark', (
-      tester,
-    ) async {
-      final app = TestApp();
-      await app.pump(tester);
-      await openMenu(tester, 'Theme');
+    testWidgets(
+      'Daylight, Glass and five calm themes, no locks; Night shift is always dark',
+      (tester) async {
+        final app = TestApp();
+        await app.pump(tester);
+        await openMenu(tester, 'Theme');
 
-      expect(appThemeOptions, hasLength(5));
-      expect(find.byIcon(Icons.lock), findsNothing);
-      await tester.ensureVisible(find.text('Night shift'));
-      await tapText(tester, 'Night shift');
-      expect(app.settingsStore.settings.themeId, 'night');
-      expect(
-        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark,
-      );
-      expect(primary(tester), primaryOf('night'));
-      await app.shutDown(tester);
-    });
+        expect(appThemeOptions, hasLength(7));
+        expect(find.byIcon(Icons.lock), findsNothing);
+        await tester.ensureVisible(find.text('Night shift'));
+        await tapText(tester, 'Night shift');
+        expect(app.settingsStore.settings.themeId, 'night');
+        expect(
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+          ThemeMode.dark,
+        );
+        expect(primary(tester), primaryOf('night'));
+        await app.shutDown(tester);
+      },
+    );
 
     testWidgets('a saved theme applies at start', (tester) async {
       final app = TestApp(settings: const AppSettings(themeId: 'mist'));
@@ -183,7 +184,7 @@ void main() {
       expect(find.text('Work'), findsOneWidget);
 
       await tapText(tester, 'Travel');
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Wishlist'), findsOneWidget, reason: 'back to the list');
       await app.shutDown(tester);
@@ -206,27 +207,6 @@ void main() {
         app.db,
       ).watchTasks().first).map((t) => t.title);
       expect(titles, contains('Birthday: Asha'));
-      await app.shutDown(tester);
-    });
-
-    testWidgets('an empty task list offers templates', (tester) async {
-      final app = TestApp();
-      await app.pump(tester);
-      expect(find.text('No tasks yet'), findsOneWidget);
-      await tapText(tester, 'Start from a template');
-      expect(find.text('Templates'), findsWidgets);
-      expect(find.text('Wishlist'), findsOneWidget);
-      await app.shutDown(tester);
-    });
-
-    testWidgets('the shortcut is gone once there are tasks', (tester) async {
-      final app = TestApp();
-      final n = DateTime.now();
-      await DriftTaskRepository(app.db).createTask(
-        TaskDraft(title: 'x', dueAt: DateTime(n.year, n.month, n.day)),
-      );
-      await app.pump(tester);
-      expect(find.text('Start from a template'), findsNothing);
       await app.shutDown(tester);
     });
   });

@@ -1,3 +1,5 @@
+import '../../../../core/widgets/popup.dart';
+import '../../../../core/widgets/date_time_popup.dart';
 import '../../../../core/theme/harmonize.dart';
 
 import 'package:intl/intl.dart';
@@ -51,11 +53,12 @@ class _TaskDetailsFieldsState extends State<TaskDetailsFields> {
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final current = _d.dueAt ?? now;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 10),
+    final picked = await pickDate(
+      context,
+      initial: current,
+      first: DateTime(now.year - 1),
+      last: DateTime(now.year + 10),
+      quick: true,
     );
     if (picked == null) return;
     final time = _d.hasDueTime ? current : null;
@@ -74,9 +77,9 @@ class _TaskDetailsFieldsState extends State<TaskDetailsFields> {
 
   Future<void> _pickTime() async {
     final base = _d.dueAt ?? DateTime.now();
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(base),
+    final picked = await pickTime(
+      context,
+      minutes: base.hour * 60 + base.minute,
     );
     if (picked == null) return;
     widget.onChanged(
@@ -85,8 +88,8 @@ class _TaskDetailsFieldsState extends State<TaskDetailsFields> {
           base.year,
           base.month,
           base.day,
-          picked.hour,
-          picked.minute,
+          picked ~/ 60,
+          picked % 60,
         ),
         hasDueTime: true,
         // Giving a task a time almost always means "tell me then": when a
@@ -256,8 +259,9 @@ class _TaskDetailsFieldsState extends State<TaskDetailsFields> {
 
   Future<void> _customRepeat() async {
     final start = _d.dueAt ?? DateTime.now();
-    final result = await showDialog<RepeatRule>(
-      context: context,
+    final result = await showPopup<RepeatRule>(
+      context,
+      form: true,
       builder: (_) => RepeatDialog(
         initial:
             _d.repeat ?? const RepeatRule(frequency: RepeatFrequency.daily),

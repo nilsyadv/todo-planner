@@ -9,9 +9,40 @@ import 'package:planner/core/widgets/pressable.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 
 void main() {
-  test('every theme is calm: soft text, muted colours, no neon', () {
-    for (final o in appThemeOptions) {
-      expect(o.motif, WallpaperMotif.calm, reason: o.id);
+  test('Daylight is the default: always light, navy ink, white cards', () {
+    expect(defaultThemeId, 'daylight');
+    final o = themeById('daylight');
+    expect(o.forceLight, isTrue);
+    for (final t in [AppTheme.light(o), AppTheme.dark(o)]) {
+      expect(t.brightness, Brightness.light);
+      final w = t.extension<WallpaperTheme>()!;
+      expect(w.motif, WallpaperMotif.daylight);
+      final s = t.colorScheme;
+      final lo = s.onSurface.computeLuminance();
+      final hi = w.top.computeLuminance();
+      expect((hi + 0.05) / (lo + 0.05), greaterThan(12), reason: 'contrast');
+      expect(s.primary, const Color(0xFF151A3B));
+    }
+  });
+
+  test('Glass draws frosted glass', () {
+    for (final b in Brightness.values) {
+      final o = themeById('glass');
+      final t = b == Brightness.light ? AppTheme.light(o) : AppTheme.dark(o);
+      final w = t.extension<WallpaperTheme>()!;
+      expect(w.motif, WallpaperMotif.glass);
+      expect(w.card.a, lessThan(0.7), reason: 'cards are see-through');
+      final lo = t.colorScheme.onSurface.computeLuminance();
+      final hi = w.top.computeLuminance();
+      final ratio = (math.max(lo, hi) + 0.05) / (math.min(lo, hi) + 0.05);
+      expect(ratio, greaterThan(7), reason: '$b text contrast');
+    }
+  });
+
+  test('every calm theme: soft text, muted colours, no neon', () {
+    for (final o in appThemeOptions.where(
+      (o) => o.motif == WallpaperMotif.calm,
+    )) {
       for (final b in Brightness.values) {
         final t = b == Brightness.light ? AppTheme.light(o) : AppTheme.dark(o);
         final s = t.colorScheme;

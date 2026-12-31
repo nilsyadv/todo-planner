@@ -36,7 +36,7 @@ final class FocusRepositoryProvider
       $ProviderElement(pointer);
 
   @override
-  FocusRepository create(Ref ref) {
+  FocusRepository create(rp.Ref ref) {
     return focusRepository(ref);
   }
 
@@ -61,7 +61,7 @@ final focusSecondsByTaskProvider = FocusSecondsByTaskProvider._();
 final class FocusSecondsByTaskProvider
     extends
         $FunctionalProvider<
-          AsyncValue<Map<String, int>>,
+          rp.AsyncValue<Map<String, int>>,
           Map<String, int>,
           Stream<Map<String, int>>
         >
@@ -88,7 +88,7 @@ final class FocusSecondsByTaskProvider
   ) => $StreamProviderElement(pointer);
 
   @override
-  Stream<Map<String, int>> create(Ref ref) {
+  Stream<Map<String, int>> create(rp.Ref ref) {
     return focusSecondsByTask(ref);
   }
 }

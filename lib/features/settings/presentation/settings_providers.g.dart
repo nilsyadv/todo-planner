@@ -53,7 +53,7 @@ final class AppSettingsStoreProvider
   }
 }
 
-String _$appSettingsStoreHash() => r'b1e47e87b9afd7b91bf9c354af5f0bed6b7392e1';
+String _$appSettingsStoreHash() => r'165d094d521fa5f136f2900044bd190230701bc0';
 
 @ProviderFor(appIconGateway)
 final appIconGatewayProvider = AppIconGatewayProvider._();
@@ -167,7 +167,7 @@ final class AppSettingsControllerProvider
 }
 
 String _$appSettingsControllerHash() =>
-    r'a7b7561bc7393c85b02f08ab317de5346b895136';
+    r'799d23ccf411746871e7b9e273e0a0e1ed37b1f8';
 
 abstract class _$AppSettingsController extends $AsyncNotifier<AppSettings> {
   FutureOr<AppSettings> build();

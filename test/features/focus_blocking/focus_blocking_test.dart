@@ -4,6 +4,7 @@ import 'package:planner/features/focus_blocking/domain/focus_block.dart';
 import 'package:planner/features/focus_blocking/presentation/focus_block_providers.dart'
     show FocusBlocker;
 import 'package:planner/features/settings/domain/app_settings.dart';
+import 'package:planner/features/shell/presentation/top_nav.dart';
 
 import '../../support/drawer_nav.dart';
 import '../../support/fake_focus_block.dart';
@@ -294,16 +295,22 @@ void main() {
       await app.shutDown(tester);
     });
 
-    testWidgets('leaving the page stops blocking', (tester) async {
+    testWidgets('the timer and the blocking go on while other pages are open; '
+        'leaving the app stops both', (tester) async {
       final app = TestApp(settings: settings);
       await app.pump(tester);
       await openFromDrawer(tester, 'Pomodoro');
       await tester.tap(find.text('Start'));
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(app.focusBlock.stops, 1);
+      await openFromDrawer(tester, 'Notes');
+      expect(app.focusBlock.stops, 0);
+      final left = find.descendant(
+        of: find.byType(TopNav),
+        matching: find.textContaining(RegExp(r'^2\d:\d\d$')),
+      );
+      expect(left, findsOneWidget, reason: 'time left in the navigation');
       await app.shutDown(tester);
+      expect(app.focusBlock.stops, 1);
     });
   });
 

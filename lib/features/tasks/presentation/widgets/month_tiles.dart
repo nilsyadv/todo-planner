@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,8 @@ import '../../../../core/widgets/glass.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../holidays/domain/holiday.dart';
 import '../../domain/calendar.dart';
+import '../../domain/task.dart';
+import 'status_colors.dart' show doneColor;
 
 /// The reel's calendar: a month (or one week) of rounded glass tiles. Each tile
 /// shows the day number and, when it is wide enough, the first task titles;
@@ -28,6 +32,9 @@ class MonthTiles extends StatelessWidget {
     this.holidays = const {},
     required this.weekOnly,
     required this.onSelect,
+    this.onDrop,
+    this.colorOf,
+    this.height,
   });
 
   final DateTime day;
@@ -36,6 +43,15 @@ class MonthTiles extends StatelessWidget {
   final Map<DateTime, List<Holiday>> holidays;
   final bool weekOnly;
   final ValueChanged<DateTime> onSelect;
+
+  /// A task was dragged onto a day.
+  final void Function(Task task, DateTime day)? onDrop;
+
+  /// Colour of a category id.
+  final Color Function(String? categoryId)? colorOf;
+
+  /// Room to fill: tiles grow so the month ends at the bottom of the screen.
+  final double? height;
 
   List<DateTime> _days() {
     if (weekOnly) {
@@ -70,7 +86,13 @@ class MonthTiles extends StatelessWidget {
           const gap = 5.0;
           final w = (box.maxWidth - gap * 6) / 7;
           final roomy = w >= 74;
-          final tileH = roomy ? 96.0 : scale.scale(48).clamp(48.0, 120.0);
+          final rows = days.length ~/ 7;
+          final fill = height == null
+              ? 0.0
+              : (height! - 26 - scale.scale(16) - gap * (rows - 1)) / rows;
+          final tileH = roomy
+              ? math.max(96.0, fill)
+              : scale.scale(48).clamp(48.0, 120.0);
           final label = theme.textTheme.labelSmall?.copyWith(
             color: scheme.onSurfaceVariant,
           );
@@ -123,6 +145,8 @@ class MonthTiles extends StatelessWidget {
                             past: dateOnly(days[r * 7 + c]).isBefore(today),
                             roomy: roomy,
                             onTap: () => onSelect(dateOnly(days[r * 7 + c])),
+                            onDrop: onDrop,
+                            colorOf: colorOf ?? (_) => scheme.primary,
                           ),
                         ),
                       ],
@@ -149,6 +173,8 @@ class _Tile extends StatelessWidget {
     required this.past,
     required this.roomy,
     required this.onTap,
+    required this.onDrop,
+    required this.colorOf,
   });
 
   final DateTime date;
@@ -160,6 +186,8 @@ class _Tile extends StatelessWidget {
   final bool past;
   final bool roomy;
   final VoidCallback onTap;
+  final void Function(Task, DateTime)? onDrop;
+  final Color Function(String?) colorOf;
 
   @override
   Widget build(BuildContext context) {
@@ -169,19 +197,18 @@ class _Tile extends StatelessWidget {
     final planned = entries.where((e) => e.status != OccurrenceStatus.skipped);
     final list = planned.toList();
     final done = list.where((e) => e.status == OccurrenceStatus.done).length;
-    final allDone = list.isNotEmpty && done == list.length;
 
     // The selected tile is the strong one (black on light, white on dark).
     final plain = Colors.white.withValues(
       alpha: dark ? 0.06 : (outside ? 0.22 : 0.55),
     );
     final bg = selected
-        ? (dark ? scheme.primary : const Color(0xFF151515))
+        ? scheme.primary
         : holidays.isNotEmpty && !outside
         ? Color.alphaBlend(holidayColor(context).withValues(alpha: 0.16), plain)
         : plain;
     final fg = selected
-        ? (dark ? scheme.onPrimary : Colors.white)
+        ? scheme.onPrimary
         : outside
         ? scheme.onSurface.withValues(alpha: 0.4)
         : scheme.onSurface;
@@ -191,11 +218,12 @@ class _Tile extends StatelessWidget {
         : date.weekday == DateTime.sunday
         ? sundayColor(context)
         : null;
-    final dot = allDone
-        ? scheme.primary
-        : past
+    bool late(DayEntry e) => past && e.status == OccurrenceStatus.open;
+    Color dotOf(DayEntry e) => e.status == OccurrenceStatus.done
+        ? doneColor
+        : late(e)
         ? scheme.error
-        : scheme.onSurfaceVariant;
+        : colorOf(e.task.categoryId);
 
     return Semantics(
       button: true,
@@ -205,134 +233,181 @@ class _Tile extends StatelessWidget {
           '${holidays.isEmpty ? '' : ', ${holidays.first.name}'}'
           '${list.isEmpty ? '' : ', $done of ${list.length} done'}',
       child: ExcludeSemantics(
-        child: Pressable(
-          scale: 0.95,
-          child: Material(
-            color: bg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(roomy ? 18 : 14),
-              side: isToday && !selected
-                  ? BorderSide(color: scheme.primary, width: 1.6)
-                  : BorderSide(
-                      color: Colors.white.withValues(alpha: dark ? 0.08 : 0.8),
+        child: DragTarget<Task>(
+          onWillAcceptWithDetails: (_) => onDrop != null,
+          onAcceptWithDetails: (d) => onDrop!(d.data, dateOnly(date)),
+          builder: (context, over, _) => Pressable(
+            scale: 0.95,
+            child: Material(
+              color: over.isEmpty
+                  ? bg
+                  : Color.alphaBlend(
+                      doneColor.withValues(alpha: 0.55),
+                      selected ? Colors.white : bg,
                     ),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              customBorder: RoundedRectangleBorder(
+              shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(roomy ? 18 : 14),
+                side: isToday && !selected
+                    ? BorderSide(color: scheme.primary, width: 1.6)
+                    : BorderSide(
+                        color: Colors.white.withValues(
+                          alpha: dark ? 0.08 : 0.8,
+                        ),
+                      ),
               ),
-              child: Padding(
-                padding: EdgeInsets.all(roomy ? 8 : 3),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final scale = MediaQuery.textScalerOf(context);
-                    final numH = scale.scale(roomy ? 18 : 16);
-                    final chipH = scale.scale(14);
-                    final fits = roomy
-                        ? ((box.maxHeight - numH - 4) / chipH).floor()
-                        : 0;
-                    final hol = holidays.isEmpty ? null : holidays.first;
-                    final slots = fits - (hol == null ? 0 : 1);
-                    final show = list.length <= slots
-                        ? list.length
-                        : (slots - 1).clamp(0, 3);
-                    final more = list.length - show;
-                    return Column(
-                      crossAxisAlignment: roomy
-                          ? CrossAxisAlignment.start
-                          : CrossAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          height: numH,
-                          child: Align(
-                            alignment: roomy
-                                ? Alignment.centerLeft
-                                : Alignment.center,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${date.day}',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: selected || special == null
-                                      ? fg
-                                      : outside
-                                      ? special.withValues(alpha: 0.5)
-                                      : special,
-                                  fontWeight: selected || isToday
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
+              child: InkWell(
+                onTap: onTap,
+                customBorder: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(roomy ? 18 : 14),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(roomy ? 8 : 3),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final scale = MediaQuery.textScalerOf(context);
+                      final numH = scale.scale(roomy ? 18 : 16);
+                      final chipH = scale.scale(18);
+                      final fits = roomy
+                          ? ((box.maxHeight - numH - 4) / chipH).floor()
+                          : 0;
+                      final hol = holidays.isEmpty ? null : holidays.first;
+                      final slots = fits - (hol == null ? 0 : 1);
+                      final show = list.length <= slots
+                          ? list.length
+                          : (slots - 1).clamp(0, 6);
+                      final more = list.length - show;
+                      return Column(
+                        crossAxisAlignment: roomy
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            height: numH,
+                            child: Align(
+                              alignment: roomy
+                                  ? Alignment.centerLeft
+                                  : Alignment.center,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${date.day}',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: selected || special == null
+                                        ? fg
+                                        : outside
+                                        ? special.withValues(alpha: 0.5)
+                                        : special,
+                                    fontWeight: selected || isToday
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        if (!roomy && (list.isNotEmpty || holidays.isNotEmpty))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? fg
-                                    : isHoliday
-                                    ? holidayColor(context)
-                                    : dot,
-                                shape: BoxShape.circle,
+                          if (!roomy &&
+                              (list.isNotEmpty || holidays.isNotEmpty))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final c in [
+                                    if (isHoliday) holidayColor(context),
+                                    for (final e in list) dotOf(e),
+                                  ].take(3))
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: selected && c == scheme.primary
+                                            ? fg
+                                            : c,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                          ),
-                        if (roomy && hol != null && fits > 0)
-                          SizedBox(
-                            height: chipH,
-                            width: double.infinity,
-                            child: Text(
-                              hol.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: selected ? fg : holidayColor(context),
-                              ),
-                            ),
-                          ),
-                        if (roomy) ...[
-                          for (var i = 0; i < show && i < list.length; i++)
+                          if (roomy && hol != null && fits > 0)
                             SizedBox(
                               height: chipH,
                               width: double.infinity,
                               child: Text(
-                                list[i].task.title,
+                                hol.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontSize: 10.5,
-                                  color: fg.withValues(alpha: 0.85),
-                                  decoration:
-                                      list[i].status == OccurrenceStatus.done
-                                      ? TextDecoration.lineThrough
-                                      : null,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected ? fg : holidayColor(context),
                                 ),
                               ),
                             ),
-                          if (more > 0 && show > 0 && slots > show)
-                            SizedBox(
-                              height: chipH,
-                              child: Text(
-                                '+$more more',
-                                maxLines: 1,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontSize: 10,
-                                  color: fg.withValues(alpha: 0.6),
+                          if (roomy) ...[
+                            for (var i = 0; i < show && i < list.length; i++)
+                              SizedBox(
+                                height: chipH,
+                                width: double.infinity,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 3,
+                                      height: chipH - 6,
+                                      margin: const EdgeInsets.only(right: 5),
+                                      decoration: BoxDecoration(
+                                        color: dotOf(list[i]) == scheme.primary
+                                            ? fg
+                                            : dotOf(list[i]),
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        list[i].task.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              letterSpacing: 0,
+                                              color:
+                                                  list[i].status ==
+                                                      OccurrenceStatus.done
+                                                  ? fg.withValues(alpha: 0.6)
+                                                  : late(list[i]) && !selected
+                                                  ? scheme.error
+                                                  : fg,
+                                              decoration:
+                                                  list[i].status ==
+                                                      OccurrenceStatus.done
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
+                            if (more > 0 && show > 0 && slots > show)
+                              SizedBox(
+                                height: chipH,
+                                child: Text(
+                                  '+$more more',
+                                  maxLines: 1,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontSize: 10,
+                                    color: fg.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
-                      ],
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

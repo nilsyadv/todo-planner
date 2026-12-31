@@ -8,7 +8,7 @@ import '../../domain/reschedule.dart';
 import '../../domain/task.dart';
 import '../providers/task_providers.dart';
 
-/// "3 tasks slipped. Move them?" Shown on the home page when open tasks are
+/// "3 tasks slipped. Move them?" Shown on Today when open tasks are
 /// past their day. One tap spreads them over today and the next days (5 a
 /// day at most), and Undo puts every date back.
 class MissedTasksBanner extends ConsumerWidget {
@@ -49,7 +49,7 @@ class MissedTasksBanner extends ConsumerWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(top: 12),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: ShapeDecoration(
@@ -67,11 +67,13 @@ class MissedTasksBanner extends ConsumerWidget {
               children: [
                 Icon(Icons.event_busy, color: theme.colorScheme.error),
                 const SizedBox(width: 10),
-                Text(
-                  missed.length == 1
-                      ? '1 task slipped past its day'
-                      : '${missed.length} tasks slipped past their day',
-                  style: theme.textTheme.titleSmall,
+                Flexible(
+                  child: Text(
+                    missed.length == 1
+                        ? '1 task slipped past its day'
+                        : '${missed.length} tasks slipped past their day',
+                    style: theme.textTheme.titleSmall,
+                  ),
                 ),
               ],
             ),

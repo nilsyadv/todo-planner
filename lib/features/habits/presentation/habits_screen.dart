@@ -1,21 +1,46 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../../../core/layout/responsive.dart';
 import '../../../core/providers/clock_provider.dart';
-import '../../../core/widgets/glass.dart';
-import '../../../core/widgets/fade_slide_in.dart';
-import '../../../core/widgets/pressable.dart';
+import '../../../core/theme/harmonize.dart';
+import '../../../core/widgets/soft_ui.dart';
 import '../../../core/widgets/undo_popup.dart';
-import '../../tasks/presentation/widgets/today_hero.dart' show ProgressRing;
+import '../../goals/domain/goal.dart' show GoalStatus, monthKey;
+import '../../goals/presentation/goal_providers.dart';
+import '../../goals/presentation/goal_widgets.dart' show GoalBar;
+import '../../home/presentation/home_cards.dart' show TickCircle, routineHabits;
+import '../../shell/presentation/top_nav.dart';
+import '../../tasks/domain/calendar.dart' show startOfWeek;
+import '../../tasks/presentation/widgets/status_colors.dart';
 import '../domain/habit.dart';
 import '../domain/habit_color.dart';
 import 'habit_providers.dart';
 
 const _weekdayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
 
-/// Habits: tick today, watch the streak, see the last week at a glance.
+/// Icon of a habit: the one the daily routine uses, a plain one otherwise.
+IconData _iconOf(String name) =>
+    routineHabits
+        .where((r) => name.toLowerCase().startsWith(r.$5))
+        .firstOrNull
+        ?.$3 ??
+    CupertinoIcons.repeat;
+
+/// Habits: what is left today, this week day by day, and the monthly goal a
+/// habit works for.
 class HabitsScreen extends ConsumerWidget {
   const HabitsScreen({super.key});
 
@@ -24,182 +49,267 @@ class HabitsScreen extends ConsumerWidget {
     final habits = ref.watch(habitsProvider);
     final done = ref.watch(habitDoneDaysProvider).value ?? const {};
     final today = ref.watch(todayProvider);
+    final list = habits.value ?? const <Habit>[];
+    final goals =
+        ref.watch(monthGoalsProvider(monthKey(today))) ?? const <GoalStatus>[];
+    // The daily routine of the Today page that is not a habit yet.
+    final ideas = [
+      for (final r in routineHabits)
+        if (!list.any((h) => h.name.toLowerCase().startsWith(r.$5))) r,
+    ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Habits')),
-      floatingActionButton: FloatingActionButton(
-        heroTag: null,
-        tooltip: 'New habit',
-        onPressed: () => showHabitDialog(context, ref),
-        child: const Icon(Icons.add),
-      ),
-      body: habits.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load habits: $e')),
-        data: (list) {
-          if (list.isEmpty) {
-            return _Empty(
-              onPick: (n, c) =>
-                  showHabitDialog(context, ref, name: n, color: c),
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final scale = MediaQuery.textScalerOf(context)
+                .scale(1)
+                .clamp(1.0, 2.0);
+            final columns = Responsive.columns(
+              box.maxWidth / scale,
+              minTile: 360,
+              max: 3,
             );
-          }
-          final stats = {
-            for (final h in list)
-              h.id: computeHabitStats(h, done[h.id] ?? const {}, today),
-          };
-          final dueToday = list.where((h) => h.scheduledOn(today)).length;
-          final doneToday = [
-            for (final h in list)
-              if (h.scheduledOn(today) && stats[h.id]!.doneToday) h,
-          ].length;
-          // Ticks in the last 7 days across all habits.
-          var week = 0;
-          for (final h in list) {
-            for (var i = 0; i < 7; i++) {
-              final d = DateTime(today.year, today.month, today.day - i);
-              if ((done[h.id] ?? const {}).contains(dayKey(d))) week++;
-            }
-          }
-          final bestStreak = stats.values.fold<int>(
-            0,
-            (m, st) => st.current > m ? st.current : m,
-          );
-          final avgRate =
-              stats.values.fold<double>(0, (a, st) => a + st.rate30) /
-              list.length;
-          return LayoutBuilder(
-            builder: (context, box) {
-              final columns = Responsive.columns(box.maxWidth, minTile: 460);
-              final cards = [
-                for (var i = 0; i < list.length; i++)
-                  FadeSlideIn(
-                    index: i,
-                    key: ValueKey(list[i].id),
-                    child: _HabitCard(
-                      habit: list[i],
-                      done: done[list[i].id] ?? const {},
-                      today: today,
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+              children: [
+                MainPageHeader(
+                  left: const PageTitle('Habits'),
+                  right: PageAction(
+                    'New habit',
+                    tooltip: 'New habit',
+                    onPressed: () => showHabitDialog(context, ref),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (habits.hasError)
+                  Text('Could not load habits: ${habits.error}')
+                else if (!habits.hasValue)
+                  const Center(child: CircularProgressIndicator())
+                else ...[
+                  if (list.isEmpty)
+                    _Empty(
+                      onPick: (n, c) =>
+                          showHabitDialog(context, ref, name: n, color: c),
+                    )
+                  else ...[
+                    _TodayCard(habits: list, done: done, today: today),
+                    const SizedBox(height: 14),
+                    TileRows(
+                      columns: columns,
+                      gap: 14,
+                      children: [
+                        for (final h in list)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _HabitCard(
+                              key: ValueKey(h.id),
+                              habit: h,
+                              done: done[h.id] ?? const {},
+                              today: today,
+                              goal: goals
+                                  .where((g) => g.goal.habitId == h.id)
+                                  .firstOrNull,
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-              ];
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                children: [
-                  _Overview(
-                    doneToday: doneToday,
-                    dueToday: dueToday,
-                    bestStreak: bestStreak,
-                    week: week,
-                    avgRate: avgRate,
-                  ),
-                  const SizedBox(height: 10),
-                  TileRows(columns: columns, gap: 8, children: cards),
+                  ],
+                  if (ideas.isNotEmpty) ...[
+                    if (list.isEmpty) const SizedBox(height: 14),
+                    _Routine(ideas),
+                  ],
                 ],
-              );
-            },
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-/// Today at a glance: a ring and three numbers.
-class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.doneToday,
-    required this.dueToday,
-    required this.bestStreak,
-    required this.week,
-    required this.avgRate,
+/// Today in one line, and how full each day of this week was.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({
+    required this.habits,
+    required this.done,
+    required this.today,
   });
 
-  final int doneToday;
-  final int dueToday;
-  final int bestStreak;
-  final int week;
-  final double avgRate;
+  final List<Habit> habits;
+  final Map<String, Set<String>> done;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    Widget stat(IconData icon, String value, String label) => Expanded(
-      child: Column(
-        children: [
-          Icon(icon, size: 20, color: scheme.primary),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
+    final t = Theme.of(context);
+    final on = t.colorScheme.onPrimary;
+    final accent = on.computeLuminance() > 0.5 ? doneColor : on;
+    bool ticked(Habit h, DateTime d) =>
+        done[h.id]?.contains(dayKey(d)) ?? false;
+
+    final due = habits.where((h) => h.scheduledOn(today)).toList();
+    final left = [
+      for (final h in due)
+        if (!ticked(h, today)) h.name,
+    ];
+    final monday = startOfWeek(today);
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateTime(monday.year, monday.month, monday.day + i),
+    ];
+
+    return Material(
+      color: t.colorScheme.primary,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 32,
+          runSpacing: 20,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Today',
+                    style: t.textTheme.titleSmall?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    due.isEmpty
+                        ? 'Rest day'
+                        : '${due.length - left.length} of ${due.length} done',
+                    style: t.textTheme.headlineMedium?.copyWith(
+                      color: on,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    due.isEmpty
+                        ? 'No habit is planned for today.'
+                        : left.isEmpty
+                        ? 'Everything is ticked.'
+                        : 'Left: ${left.join(', ')}',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.bodyLarge?.copyWith(
+                      color: on.withValues(alpha: 0.80),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Text(
-            label,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+            Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              children: [
+                for (final (i, d) in days.indexed)
+                  () {
+                    final planned = habits.where((h) => h.scheduledOn(d));
+                    final n = planned.where((h) => ticked(h, d)).length;
+                    final ratio = planned.isEmpty ? 0.0 : n / planned.length;
+                    return Semantics(
+                      label: d.isAfter(today)
+                          ? '${_weekdayNames[i]}, still to come'
+                          : '${_weekdayNames[i]}, $n of ${planned.length}',
+                      child: ExcludeSemantics(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 30,
+                              height: 30,
+                              child: CircularProgressIndicator(
+                                value: ratio,
+                                strokeWidth: 5,
+                                strokeCap: StrokeCap.round,
+                                color: accent,
+                                backgroundColor: on.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _weekdayLetters[i],
+                              style: t.textTheme.labelMedium?.copyWith(
+                                color: on.withValues(
+                                  alpha: d == today ? 1 : 0.75,
+                                ),
+                                fontWeight: d == today ? FontWeight.w800 : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }(),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
-    return GlassCard(
-      radius: 30,
-      padding: const EdgeInsets.all(16),
+  }
+}
+
+/// The routine shown on Today, one tap to make a habit of it.
+class _Routine extends ConsumerWidget {
+  const _Routine(this.ideas);
+
+  final List<(String, String, IconData, int, String)> ideas;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context);
+    return InnerCard(
+      radius: 24,
+      padding: const EdgeInsets.all(20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              ProgressRing(
-                ratio: dueToday == 0 ? 0 : doneToday / dueToday,
-                done: doneToday,
-                planned: dueToday,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      dueToday == 0
-                          ? 'Nothing due today. Enjoy the rest day.'
-                          : 'Today: $doneToday of $dueToday done',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      dueToday > 0 && doneToday == dueToday
-                          ? 'Every habit ticked. Well done!'
-                          : 'Small steps, every day.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            'From your daily routine',
+            style: t.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'These are on your Today page. Add one to follow it here.',
+            style: t.textTheme.bodyMedium?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
-              stat(CupertinoIcons.flame_fill, '$bestStreak', 'Best streak now'),
-              stat(CupertinoIcons.checkmark_seal, '$week', 'Ticks this week'),
-              stat(
-                CupertinoIcons.chart_bar_alt_fill,
-                '${(avgRate * 100).round()}%',
-                'Last 30 days',
-              ),
+              for (final (name, target, icon, color, _) in ideas)
+                ActionChip(
+                  avatar: Icon(
+                    icon,
+                    size: 18,
+                    color: harmonize(Color(color), t.colorScheme),
+                  ),
+                  label: Text('$name, $target'),
+                  tooltip: 'Add $name',
+                  onPressed: () => ref
+                      .read(habitRepositoryProvider)
+                      .createHabit(name: name, colorValue: color),
+                ),
             ],
           ),
         ],
@@ -215,223 +325,193 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              CupertinoIcons.flame,
-              size: 56,
-              color: theme.colorScheme.outline,
+    final t = Theme.of(context);
+    return InnerCard(
+      radius: 24,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'No habits yet',
+            style: t.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(height: 12),
-            Text('No habits yet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Tap + to add one, or start with an idea:',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Start with one small thing you can do every day:',
+            style: t.textTheme.bodyMedium?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final i in habitIdeas)
-                  ActionChip(
-                    avatar: CircleAvatar(
-                      radius: 7,
-                      backgroundColor: Color(i.$2),
-                    ),
-                    label: Text(i.$1),
-                    onPressed: () => onPick(i.$1, i.$2),
-                  ),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final i in habitIdeas)
+                ActionChip(
+                  avatar: CircleAvatar(radius: 7, backgroundColor: Color(i.$2)),
+                  label: Text(i.$1),
+                  onPressed: () => onPick(i.$1, i.$2),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
+/// One habit: tick today, this week Monday to Sunday, streak, and the monthly
+/// goal it counts for. Tap to edit.
 class _HabitCard extends ConsumerWidget {
   const _HabitCard({
+    super.key,
     required this.habit,
     required this.done,
     required this.today,
+    this.goal,
   });
 
   final Habit habit;
   final Set<String> done;
   final DateTime today;
+  final GoalStatus? goal;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = Color(habit.colorValue);
+    final t = Theme.of(context);
+    final scheme = t.colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final color = harmonize(Color(habit.colorValue), scheme);
     final stats = computeHabitStats(habit, done, today);
     final repo = ref.read(habitRepositoryProvider);
-    final scheduledToday = habit.scheduledOn(today);
-
-    // The last 7 days, oldest first.
-    final days = [
-      for (var i = 6; i >= 0; i--)
-        DateTime(today.year, today.month, today.day - i),
+    final monday = startOfWeek(today);
+    final week = [
+      for (var i = 0; i < 7; i++)
+        DateTime(monday.year, monday.month, monday.day + i),
     ];
+    final planned = week.where(habit.scheduledOn).length;
+    final ticks = week.where((d) => done.contains(dayKey(d))).length;
+    final label = stats.doneToday
+        ? 'Undo today'
+        : 'Mark ${habit.name} done today';
+    final g = goal;
 
-    final check = Semantics(
-      button: true,
-      label: stats.doneToday ? 'Undo today' : 'Mark ${habit.name} done today',
-      child: Tooltip(
-        message: stats.doneToday
-            ? 'Undo today'
-            : 'Mark ${habit.name} done today',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => repo.setDone(habit.id, dayKey(today), !stats.doneToday),
-          child: ExcludeSemantics(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: stats.doneToday ? color : Colors.transparent,
-                border: Border.all(
-                  width: 2.5,
-                  color: stats.doneToday
-                      ? color
-                      : scheme.onSurface.withValues(alpha: 0.28),
-                ),
-                boxShadow: stats.doneToday
-                    ? [
-                        BoxShadow(
-                          color: color.withValues(alpha: 0.45),
-                          blurRadius: 14,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Icon(
-                CupertinoIcons.checkmark_alt,
-                size: 26,
-                color: stats.doneToday
-                    ? Colors.white
-                    : scheme.onSurface.withValues(alpha: 0.35),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    return Pressable(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: GlassCard(
-          radius: 28,
-          padding: const EdgeInsets.all(16),
-          blur: false,
-          tint: color,
-          onTap: () => showHabitDialog(context, ref, habit: habit),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return InnerCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          habit.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => showHabitDialog(context, ref, habit: habit),
+                  child: Row(
+                    children: [
+                      IconBadge(_iconOf(habit.name), color: color),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              CupertinoIcons.flame_fill,
-                              size: 15,
-                              color: stats.current > 0
-                                  ? const Color(0xFFFF8A3D)
-                                  : scheme.onSurfaceVariant,
+                            Text(
+                              habit.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                '${stats.current} day streak',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            Text(
+                              '${stats.current} day streak, best ${stats.best}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.textTheme.bodyMedium?.copyWith(
+                                color: muted,
                               ),
                             ),
                           ],
                         ),
-                        Text(
-                          'Best ${stats.best} · ${(stats.rate30 * 100).round()}% this month',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  if (scheduledToday)
-                    check
-                  else
-                    Text('Rest day', style: theme.textTheme.labelMedium),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: stats.rate30,
-                  minHeight: 5,
-                  color: color,
-                  backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final d in days)
-                    _DayDot(
-                      letter: _weekdayLetters[d.weekday - 1],
-                      scheduled: habit.scheduledOn(d),
-                      done: done.contains(dayKey(d)),
-                      isToday: d == today,
-                      color: color,
-                      onTap: () => repo.setDone(
-                        habit.id,
-                        dayKey(d),
-                        !done.contains(dayKey(d)),
-                      ),
+              if (habit.scheduledOn(today))
+                Semantics(
+                  button: true,
+                  checked: stats.doneToday,
+                  label: label,
+                  child: IconButton(
+                    tooltip: label,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.transparent,
                     ),
-                ],
-              ),
+                    onPressed: () =>
+                        repo.setDone(habit.id, dayKey(today), !stats.doneToday),
+                    icon: TickCircle(done: stats.doneToday),
+                  ),
+                )
+              else
+                Text('Rest day', style: t.textTheme.labelMedium),
             ],
           ),
-        ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (final (i, d) in week.indexed)
+                Expanded(
+                  child: _DayDot(
+                    letter: _weekdayLetters[i],
+                    name: _weekdayNames[i],
+                    scheduled: habit.scheduledOn(d),
+                    done: done.contains(dayKey(d)),
+                    isToday: d == today,
+                    color: color,
+                    onTap: d.isAfter(today)
+                        ? null
+                        : () => repo.setDone(
+                            habit.id,
+                            dayKey(d),
+                            !done.contains(dayKey(d)),
+                          ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'This week $ticks of $planned. '
+            'Last 30 days ${(stats.rate30 * 100).round()}%.',
+            style: t.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+          if (g != null) ...[
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => context.push('/goals/${g.goal.id}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Goal: ${g.amountText} this month',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  GoalBar(g),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -440,6 +520,7 @@ class _HabitCard extends ConsumerWidget {
 class _DayDot extends StatelessWidget {
   const _DayDot({
     required this.letter,
+    required this.name,
     required this.scheduled,
     required this.done,
     required this.isToday,
@@ -447,59 +528,62 @@ class _DayDot extends StatelessWidget {
     required this.onTap,
   });
 
-  final String letter;
-  final bool scheduled;
-  final bool done;
-  final bool isToday;
+  final String letter, name;
+  final bool scheduled, done, isToday;
   final Color color;
-  final VoidCallback onTap;
+
+  /// Null for days still to come.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context);
+    final scheme = t.colorScheme;
     return Semantics(
-      button: true,
-      label: '$letter, ${done ? 'done' : 'not done'}',
-      child: GestureDetector(
+      button: onTap != null,
+      label: '$name, ${done ? 'done' : 'not done'}',
+      child: InkResponse(
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                letter,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: isToday ? scheme.onSurface : scheme.onSurfaceVariant,
-                  fontWeight: isToday ? FontWeight.w800 : null,
+        radius: 24,
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  letter,
+                  style: t.textTheme.labelMedium?.copyWith(
+                    color: isToday ? scheme.onSurface : scheme.onSurfaceVariant,
+                    fontWeight: isToday ? FontWeight.w800 : null,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: done
-                      ? color
-                      : scheduled
-                      ? scheme.onSurface.withValues(alpha: 0.10)
-                      : Colors.transparent,
-                  border: done
-                      ? null
-                      : Border.all(
-                          width: isToday ? 2 : 1,
-                          color: isToday
-                              ? color
-                              : scheme.onSurface.withValues(alpha: 0.14),
-                        ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: done
+                        ? color
+                        : scheduled && onTap != null
+                        ? scheme.onSurface.withValues(alpha: 0.07)
+                        : Colors.transparent,
+                    border: done || !scheduled
+                        ? null
+                        : Border.all(
+                            width: isToday ? 2 : 1,
+                            color: isToday
+                                ? color
+                                : scheme.onSurface.withValues(alpha: 0.12),
+                          ),
+                  ),
+                  child: done
+                      ? const Icon(Icons.check, size: 16, color: Colors.white)
+                      : null,
                 ),
-                child: done
-                    ? const Icon(Icons.check, size: 16, color: Colors.white)
-                    : null,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -532,79 +616,78 @@ Future<void> showHabitDialog(
   var weekdays = habit?.weekdays ?? everyWeekday;
   String? error;
 
-  Widget swatch(int c, bool on, bool isFree, void Function() tap) => Semantics(
-    button: true,
-    selected: on,
-    label: 'Colour',
-    child: GestureDetector(
-      onTap: tap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Color(c),
-          shape: BoxShape.circle,
-          border: on ? Border.all(width: 3, color: Colors.white) : null,
-          boxShadow: on
-              ? [
-                  BoxShadow(
-                    blurRadius: 8,
-                    color: Color(c).withValues(alpha: 0.7),
-                  ),
-                ]
-              : null,
-        ),
-        child: on
-            ? const Icon(Icons.check, size: 18, color: Colors.white)
-            : (isFree
-                  ? null
-                  : Align(
-                      alignment: Alignment.bottomRight,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: Colors.white70,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )),
-      ),
-    ),
-  );
-
-  return showDialog<void>(
-    context: context,
+  return showPopup<void>(
+    context,
+    form: true,
     builder: (dialog) => StatefulBuilder(
       builder: (dialog, setState) {
         final suggestion = suggestHabitColor(nameField.text);
-        return AlertDialog(
-          scrollable: true,
-          title: Text(habit == null ? 'New habit' : 'Edit habit'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: nameField,
-                autofocus: habit == null && name == null,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {
-                  final sg = suggestHabitColor(nameField.text);
-                  if (!manual && sg != null) picked = sg.value;
-                }),
-                decoration: InputDecoration(
-                  labelText: 'Habit name',
-                  errorText: error,
+        return Popup(
+          title: habit == null ? 'New habit' : 'Edit habit',
+          side: habit == null
+              ? null
+              : PopupDeleteButton(
+                  onPressed: () async {
+                    Navigator.of(dialog).pop();
+                    await repo.deleteHabit(habit.id);
+                    if (!context.mounted) return;
+                    showUndoPopup(
+                      context,
+                      message: 'Habit deleted',
+                      onUndo: () => repo.restoreHabit(habit.id),
+                    );
+                  },
                 ),
+          main: FilledButton(
+            onPressed: () async {
+              if (nameField.text.trim().isEmpty) {
+                setState(() => error = 'Give the habit a name.');
+                return;
+              }
+              if (weekdays == 0) {
+                setState(() => error = 'Pick at least one day.');
+                return;
+              }
+              if (habit == null) {
+                await repo.createHabit(
+                  name: nameField.text,
+                  colorValue: picked,
+                  weekdays: weekdays,
+                );
+              } else {
+                await repo.updateHabit(
+                  habit.id,
+                  name: nameField.text,
+                  colorValue: picked,
+                  weekdays: weekdays,
+                );
+              }
+              if (dialog.mounted) Navigator.of(dialog).pop();
+            },
+            child: const Text('Save habit'),
+          ),
+          children: [
+            TextField(
+              controller: nameField,
+              autofocus: habit == null && name == null,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {
+                final sg = suggestHabitColor(nameField.text);
+                if (!manual && sg != null) picked = sg.value;
+              }),
+              decoration: InputDecoration(
+                labelText: 'Habit name',
+                counterText: '',
+                errorText: error,
               ),
-              const SizedBox(height: 8),
-              const Text('Colour'),
-              const SizedBox(height: 8),
-              if (suggestion != null && suggestion.value != picked)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+            ),
+            const PopupLabel('Colour'),
+            if (suggestion != null && suggestion.value != picked)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
                   child: ActionChip(
                     avatar: CircleAvatar(
                       radius: 8,
@@ -617,113 +700,49 @@ Future<void> showHabitDialog(
                     }),
                   ),
                 ),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final sw in habitPalette)
-                    swatch(
-                      sw.value,
-                      sw.value == picked,
-                      free.contains(sw.value),
-                      () => setState(() {
-                        picked = sw.value;
-                        manual = true;
-                      }),
-                    ),
-                ],
               ),
-              if (used.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'A small dot marks a colour another habit already uses.',
-                  style: Theme.of(dialog).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(dialog).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              const Text('Repeat on'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final p in const [
-                    ('Every day', 127),
-                    ('Weekdays', 31),
-                    ('Weekends', 96),
-                  ])
-                    ChoiceChip(
-                      label: Text(p.$1),
-                      selected: weekdays == p.$2,
-                      onSelected: (_) => setState(() => weekdays = p.$2),
-                    ),
-                ],
-              ),
+            PopupSwatches(
+              colors: [for (final sw in habitPalette) sw.value],
+              selected: picked,
+              used: used.toSet(),
+              onPick: (c) => setState(() {
+                picked = c;
+                manual = true;
+              }),
+            ),
+            if (used.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (var i = 0; i < 7; i++)
-                    FilterChip(
-                      label: Text(_weekdayLetters[i]),
-                      selected: weekdays & (1 << i) != 0,
-                      onSelected: (on) => setState(
-                        () => weekdays = on
-                            ? weekdays | (1 << i)
-                            : weekdays & ~(1 << i),
-                      ),
-                    ),
-                ],
+              Text(
+                'A small dot marks a colour another habit already uses.',
+                style: Theme.of(dialog).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialog).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
-          ),
-          actions: [
-            if (habit != null)
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(dialog).pop();
-                  await repo.deleteHabit(habit.id);
-                  if (!context.mounted) return;
-                  showUndoPopup(
-                    context,
-                    message: 'Habit deleted',
-                    onUndo: () => repo.restoreHabit(habit.id),
-                  );
-                },
-                child: const Text('Delete'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(),
-              child: const Text('Cancel'),
+            const PopupLabel('Repeat on'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in const [
+                  ('Every day', 127),
+                  ('Weekdays', 31),
+                  ('Weekends', 96),
+                ])
+                  ChoiceChip(
+                    label: Text(p.$1),
+                    selected: weekdays == p.$2,
+                    onSelected: (_) => setState(() => weekdays = p.$2),
+                  ),
+              ],
             ),
-            FilledButton(
-              onPressed: () async {
-                if (nameField.text.trim().isEmpty) {
-                  setState(() => error = 'Give the habit a name.');
-                  return;
-                }
-                if (weekdays == 0) {
-                  setState(() => error = 'Pick at least one day.');
-                  return;
-                }
-                if (habit == null) {
-                  await repo.createHabit(
-                    name: nameField.text,
-                    colorValue: picked,
-                    weekdays: weekdays,
-                  );
-                } else {
-                  await repo.updateHabit(
-                    habit.id,
-                    name: nameField.text,
-                    colorValue: picked,
-                    weekdays: weekdays,
-                  );
-                }
-                if (dialog.mounted) Navigator.of(dialog).pop();
-              },
-              child: const Text('Save'),
+            const SizedBox(height: 10),
+            PopupDays(
+              isOn: (i) => weekdays & (1 << i) != 0,
+              onTap: (i, on) => setState(
+                () =>
+                    weekdays = on ? weekdays | (1 << i) : weekdays & ~(1 << i),
+              ),
             ),
           ],
         );

@@ -11,6 +11,7 @@ import 'features/auth/presentation/app_lock.dart';
 import 'core/theme/app_scroll.dart';
 import 'core/theme/app_theme.dart';
 import 'features/backup/presentation/backup_providers.dart';
+import 'features/backup/presentation/restore_gate.dart';
 import 'features/focus_blocking/presentation/focus_block_providers.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/settings/presentation/settings_providers.dart';
@@ -40,6 +41,8 @@ class PlannerApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(option, settings),
       themeMode: option.forceDark
           ? ThemeMode.dark
+          : option.forceLight
+          ? ThemeMode.light
           : AppTheme.mode(settings.themeMode),
       routerConfig: ref.watch(appRouterProvider),
       scrollBehavior: const AppScrollBehavior(),
@@ -68,7 +71,7 @@ class PlannerApp extends ConsumerWidget {
                     .uri
                     .path ==
                 '/ring',
-            child: child ?? const SizedBox.shrink(),
+            child: RestoreGate(child: child ?? const SizedBox.shrink()),
           ),
         );
       },

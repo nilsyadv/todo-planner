@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// What a provider shared about the person. Every field can be missing.
@@ -11,6 +12,17 @@ class ProfileInfo {
   final DateTime? birthday;
   final String? gender;
 }
+
+/// Stands for "no year shared" in a birthday (a date always needs one).
+const unknownBirthYear = 1900;
+
+/// Read-only access to date of birth and gender. The basic profile is in the
+/// list so one answer from Google holds every field.
+const googleDetailScopes = [
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/user.birthday.read',
+  'https://www.googleapis.com/auth/user.gender.read',
+];
 
 /// Google People API (`people/me`): names, photos, birthdays, genders.
 ProfileInfo parseGooglePerson(Map<String, dynamic> j) {
@@ -30,12 +42,23 @@ ProfileInfo parseGooglePerson(Map<String, dynamic> j) {
   }
 
   DateTime? birthday;
-  final b = first('birthdays')?['date'];
+  // The profile copy can lack the year: an entry with a year wins.
+  bool hasYear(Object? e) {
+    final date = e is Map ? e['date'] : null;
+    final year = date is Map ? date['year'] : null;
+    return year is int && year > 0;
+  }
+
+  final all = j['birthdays'];
+  final dated = all is List ? all.where(hasYear).toList() : const [];
+  final b = (dated.length == 1
+      ? dated.first as Map
+      : first('birthdays'))?['date'];
   if (b is Map && b['month'] is int && b['day'] is int) {
     // A birthday without a year is shared as year 0 / missing: keep the day.
     final year = b['year'] is int ? b['year'] as int : 0;
     birthday = DateTime(
-      year == 0 ? 1900 : year,
+      year == 0 ? unknownBirthYear : year,
       b['month'] as int,
       b['day'] as int,
     );
@@ -73,6 +96,22 @@ ProfileInfo parseGraphMe(Map<String, dynamic> j) {
   );
 }
 
+/// Everything Google shares about the person. [askMore] asks for birthday and
+/// gender; when it is declined or fails, the basic profile is still used.
+Future<ProfileInfo> fetchGoogleDetails(
+  Map<String, String> basicHeaders, {
+  required Future<Map<String, String>?> Function() askMore,
+  http.Client? client,
+}) async {
+  Map<String, String>? more;
+  try {
+    more = await askMore();
+  } catch (e) {
+    debugPrint('Birthday and gender were not shared: $e');
+  }
+  return fetchGoogleProfile(more ?? basicHeaders, client: client);
+}
+
 /// Best effort: any failure means "nothing more known".
 Future<ProfileInfo> fetchGoogleProfile(
   Map<String, String> authHeaders, {
@@ -87,7 +126,11 @@ Future<ProfileInfo> fetchGoogleProfile(
       ),
       headers: authHeaders,
     );
-    if (r.statusCode != 200) return const ProfileInfo();
+    if (r.statusCode != 200) {
+      // 403 usually means the People API is off (docs/google-drive-setup.md).
+      debugPrint('Google profile details: HTTP ${r.statusCode}');
+      return const ProfileInfo();
+    }
     return parseGooglePerson(jsonDecode(r.body) as Map<String, dynamic>);
   } catch (_) {
     return const ProfileInfo();

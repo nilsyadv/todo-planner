@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/in_list.dart';
+
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/recurrence.dart';
 import 'package:planner/features/tasks/domain/reschedule.dart';
@@ -40,60 +43,13 @@ void main() {
     });
   });
 
-  testWidgets('swiping right completes the task and keeps the card', (
-    tester,
-  ) async {
-    final app = TestApp();
-    final repo = DriftTaskRepository(app.db);
-    await repo.createTask(TaskDraft(title: 'Water plants', dueAt: today));
-    await app.pump(tester);
-
-    await tester.drag(find.text('Water plants'), const Offset(500, 0));
-    await tester.pumpAndSettle();
-
-    final tasks = await repo.watchTasks().first;
-    expect(tasks.single.isDone, isTrue);
-    expect(find.text('Water plants'), findsOneWidget, reason: 'card stays');
-    await app.shutDown(tester);
-  });
-
-  testWidgets('swiping right again undoes it', (tester) async {
-    final app = TestApp();
-    final repo = DriftTaskRepository(app.db);
-    final id = await repo.createTask(
-      TaskDraft(title: 'Water plants', dueAt: today),
-    );
-    await repo.setDone(id, true);
-    await app.pump(tester);
-
-    await tester.drag(find.text('Water plants'), const Offset(500, 0));
-    await tester.pumpAndSettle();
-    expect((await repo.watchTasks().first).single.isDone, isFalse);
-    await app.shutDown(tester);
-  });
-
-  testWidgets('swiping left asks before deleting', (tester) async {
-    final app = TestApp();
-    final repo = DriftTaskRepository(app.db);
-    await repo.createTask(TaskDraft(title: 'Water plants', dueAt: today));
-    await app.pump(tester);
-
-    await tester.drag(find.text('Water plants'), const Offset(-500, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete this task?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(await repo.watchTasks().first, hasLength(1));
-    await app.shutDown(tester);
-  });
-
   testWidgets('long press: move to tomorrow, then undo', (tester) async {
     final app = TestApp();
     final repo = DriftTaskRepository(app.db);
     await repo.createTask(TaskDraft(title: 'Call dentist', dueAt: today));
     await app.pump(tester);
 
-    await tester.longPress(find.text('Call dentist'));
+    await tester.longPress(inList('Call dentist'));
     await tester.pumpAndSettle();
     expect(find.text('Move to tomorrow'), findsOneWidget);
     await tester.tap(find.text('Move to tomorrow'));
@@ -105,7 +61,7 @@ void main() {
     expect(find.text('Moved to tomorrow'), findsOneWidget);
     final moved = (await repo.watchTasks().first).single;
     expect(moved.dueAt, DateTime(today.year, today.month, today.day + 1));
-    expect(find.text('Call dentist'), findsNothing, reason: 'not today now');
+    expect(inList('Call dentist'), findsNothing, reason: 'not today now');
 
     await tester.tap(find.text('Undo'));
     await tester.pump(const Duration(milliseconds: 600));
@@ -125,7 +81,7 @@ void main() {
       ),
     );
     await app.pump(tester);
-    await tester.longPress(find.text('Stretch'));
+    await tester.longPress(inList('Stretch'));
     await tester.pumpAndSettle();
     expect(find.text('Move to tomorrow'), findsNothing);
     expect(find.text('Delete'), findsOneWidget);

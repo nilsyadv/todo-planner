@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planner/features/planner/domain/week_prompt.dart';
 
+import '../support/drawer_nav.dart';
 import '../support/task_builders.dart';
 import '../support/test_app.dart';
 
@@ -40,8 +41,7 @@ void main() {
   testWidgets('Plan my week fills the goal box for review', (tester) async {
     final app = TestApp();
     await app.pump(tester);
-    await tester.tap(find.byTooltip('AI planner'));
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, 'AI planner');
     await tester.tap(find.text('Plan my week'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(find.byType(TextField).first);

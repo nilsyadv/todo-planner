@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
+import '../../../core/widgets/date_time_popup.dart';
 import '../../../core/theme/wallpaper.dart';
 import '../../settings/domain/app_settings.dart';
 import '../../settings/presentation/settings_providers.dart';
@@ -196,7 +198,7 @@ class _FocusBlockingScreenState extends ConsumerState<FocusBlockingScreen> {
                   SwitchListTile(
                     secondary: const Icon(Icons.self_improvement),
                     title: const Text('In the Focus clock'),
-                    subtitle: const Text('Study, gym and meditation modes'),
+                    subtitle: const Text('Study, gym and calm modes'),
                     value: settings.blockWithClock,
                     onChanged: controller.setBlockWithClock,
                   ),
@@ -356,8 +358,6 @@ String _timeLabel(BuildContext context, int minutes) =>
     MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60));
 
-const _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
 /// Add (schedule == null) or edit a repeating blocking window.
 Future<void> showScheduleDialog(
   BuildContext context,
@@ -370,118 +370,93 @@ Future<void> showScheduleDialog(
   var end = schedule?.endMinutes ?? 17 * 60;
   String? error;
 
-  return showDialog<void>(
-    context: context,
+  return showPopup<void>(
+    context,
+    form: true,
     builder: (dialog) => StatefulBuilder(
       builder: (dialog, setState) {
         Future<void> pick(bool isStart) async {
-          final minutes = isStart ? start : end;
-          final picked = await showTimePicker(
-            context: dialog,
-            initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+          final picked = await pickTime(
+            dialog,
+            title: isStart ? 'Block from' : 'Block until',
+            minutes: isStart ? start : end,
           );
           if (picked == null) return;
           setState(() {
-            final m = picked.hour * 60 + picked.minute;
-            isStart ? start = m : end = m;
+            isStart ? start = picked : end = picked;
             error = null;
           });
         }
 
-        return AlertDialog(
-          scrollable: true,
-          title: Text(schedule == null ? 'New schedule' : 'Edit schedule'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Block on'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (var i = 0; i < 7; i++)
-                    FilterChip(
-                      label: Text(_dayLetters[i]),
-                      selected: days & (1 << i) != 0,
-                      onSelected: (on) => setState(() {
-                        days = on ? days | (1 << i) : days & ~(1 << i);
-                        error = null;
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.login, size: 18),
-                    label: Text('From ${_timeLabel(dialog, start)}'),
-                    onPressed: () => pick(true),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.logout, size: 18),
-                    label: Text('Until ${_timeLabel(dialog, end)}'),
-                    onPressed: () => pick(false),
-                  ),
-                ],
-              ),
-              if (end <= start && end != start)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Ends the next morning.',
-                    style: Theme.of(dialog).textTheme.bodySmall,
-                  ),
+        return Popup(
+          title: schedule == null ? 'New schedule' : 'Edit schedule',
+          side: schedule == null
+              ? null
+              : PopupDeleteButton(
+                  onPressed: () async {
+                    Navigator.of(dialog).pop();
+                    await controller.removeBlockSchedule(schedule.id);
+                  },
                 ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    error!,
-                    style: TextStyle(color: Theme.of(dialog).colorScheme.error),
-                  ),
+          main: FilledButton(
+            onPressed: () async {
+              if (days & 0x7F == 0) {
+                setState(() => error = 'Pick at least one day.');
+                return;
+              }
+              if (start == end) {
+                setState(() => error = 'Start and end cannot be the same.');
+                return;
+              }
+              await controller.saveBlockSchedule(
+                BlockSchedule(
+                  id: schedule?.id ?? const Uuid().v4(),
+                  days: days,
+                  startMinutes: start,
+                  endMinutes: end,
+                  enabled: schedule?.enabled ?? true,
                 ),
-            ],
+              );
+              if (dialog.mounted) Navigator.of(dialog).pop();
+            },
+            child: const Text('Save'),
           ),
-          actions: [
-            if (schedule != null)
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(dialog).pop();
-                  await controller.removeBlockSchedule(schedule.id);
-                },
-                child: const Text('Delete'),
+          children: [
+            const PopupLabel('Block on'),
+            PopupDays(
+              isOn: (i) => days & (1 << i) != 0,
+              onTap: (i, on) => setState(() {
+                days = on ? days | (1 << i) : days & ~(1 << i);
+                error = null;
+              }),
+            ),
+            const SizedBox(height: 16),
+            PopupPair(
+              OutlinedButton(
+                onPressed: () => pick(true),
+                child: Text('From ${_timeLabel(dialog, start)}'),
               ),
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(),
-              child: const Text('Cancel'),
+              OutlinedButton(
+                onPressed: () => pick(false),
+                child: Text('Until ${_timeLabel(dialog, end)}'),
+              ),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (days & 0x7F == 0) {
-                  setState(() => error = 'Pick at least one day.');
-                  return;
-                }
-                if (start == end) {
-                  setState(() => error = 'Start and end cannot be the same.');
-                  return;
-                }
-                await controller.saveBlockSchedule(
-                  BlockSchedule(
-                    id: schedule?.id ?? const Uuid().v4(),
-                    days: days,
-                    startMinutes: start,
-                    endMinutes: end,
-                    enabled: schedule?.enabled ?? true,
-                  ),
-                );
-                if (dialog.mounted) Navigator.of(dialog).pop();
-              },
-              child: const Text('Save'),
-            ),
+            if (end < start)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Ends the next morning.',
+                  style: Theme.of(dialog).textTheme.bodySmall,
+                ),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(dialog).colorScheme.error),
+                ),
+              ),
           ],
         );
       },

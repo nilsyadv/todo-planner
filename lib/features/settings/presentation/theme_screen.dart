@@ -90,13 +90,21 @@ class ThemeScreen extends ConsumerWidget {
                 ButtonSegment(value: AppThemeMode.dark, label: Text('Dark')),
               ],
               selected: {
-                current.forceDark ? AppThemeMode.dark : settings.themeMode,
+                current.forceDark
+                    ? AppThemeMode.dark
+                    : current.forceLight
+                    ? AppThemeMode.light
+                    : settings.themeMode,
               },
-              onSelectionChanged: current.forceDark
+              onSelectionChanged: current.forceDark || current.forceLight
                   ? null
                   : (s) => controller.setThemeMode(s.first),
             ),
-            hint: current.forceDark ? '${current.name} is always dark.' : null,
+            hint: current.forceDark
+                ? '${current.name} is always dark.'
+                : current.forceLight
+                ? '${current.name} is always light.'
+                : null,
           ),
           section(
             'Font',
@@ -144,6 +152,8 @@ class _ThemePreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = option.forceDark
         ? Brightness.dark
+        : option.forceLight
+        ? Brightness.light
         : Theme.of(context).brightness;
     final data = brightness == Brightness.dark
         ? AppTheme.dark(option)

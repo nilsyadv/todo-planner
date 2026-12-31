@@ -26,7 +26,7 @@ class TaskFocusCard extends ConsumerWidget {
               : 'Focused so far: ${formatFocus(seconds)}',
         ),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push('/pomodoro?task=$taskId'),
+        onTap: () => context.go('/pomodoro?task=$taskId'),
       ),
     );
   }

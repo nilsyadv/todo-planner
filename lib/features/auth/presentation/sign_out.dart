@@ -1,6 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/undo_popup.dart';
+import '../../../core/widgets/popup.dart';
+import '../../../core/widgets/ribbon_loader.dart';
+import '../../backup/presentation/backup_providers.dart';
+import '../../settings/presentation/settings_providers.dart';
 import '../domain/account.dart';
 import 'auth_providers.dart';
 
@@ -14,28 +20,18 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
     await controller.signOut();
     return;
   }
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: const Text('Sign out?'),
-      content: Text(
+  final ok = await askPopup(
+    context,
+    icon: CupertinoIcons.square_arrow_left,
+    title: 'Sign out?',
+    message:
         'Your tasks stay on this device. You will need to sign in again to '
         'use the app.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Sign out'),
-        ),
-      ],
-    ),
+    confirm: 'Sign out',
   );
-  if (ok != true || !context.mounted) return;
+  if (!ok || !context.mounted) return;
+  // Its Undo would work on the data of the person who leaves.
+  hideUndoPopup();
 
   // The backup runs quietly inside sign-out: the person only sees this.
   final step = ValueNotifier<String>('Signing out…');
@@ -46,10 +42,10 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
+    barrierColor: const Color(0xFF0A0E24).withValues(alpha: 0.72),
     builder: (_) => PopScope(
       canPop: false,
-      // No box: the spinner and its message float on the dimmed page.
+      // No box: the ribbon and its message float on the dimmed page.
       child: Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -60,21 +56,17 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
           builder: (context, text, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
-                width: 44,
-                height: 44,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3.5,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
+              const RibbonLoader(),
+              const SizedBox(height: 22),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -84,6 +76,16 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
     ),
   ).whenComplete(() => open = false);
   try {
+    // Google accounts: push to Drive, verify, then erase this device's copy
+    // so nothing personal stays here while signed out. Never erases without a
+    // verified cloud copy, and never throws, so a cloud problem cannot trap
+    // the person in the app. The next login restores from Drive.
+    final autoBackup =
+        ref.read(appSettingsControllerProvider).value?.autoBackup ?? true;
+    if (autoBackup && account?.provider == AuthProvider.google) {
+      step.value = 'Backing up your data…';
+      await ref.read(offloadServiceProvider).offloadOnSignOut();
+    }
     await controller.signOut(onStep: (s) => step.value = s);
   } finally {
     if (open) navigator.pop();

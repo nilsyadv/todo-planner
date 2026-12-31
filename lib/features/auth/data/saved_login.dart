@@ -44,24 +44,20 @@ class LocalAuthDeviceLock implements DeviceLock {
   }
 }
 
-/// An email login kept on this device.
+/// An email login kept on this device for quick unlock. Only the address is
+/// stored: the device lock is the authentication factor, and the account's own
+/// credential already lives on this device, so the password is never kept.
 class SavedLogin {
-  const SavedLogin({required this.email, required this.password});
+  const SavedLogin({required this.email});
 
   final String email;
-  final String password;
 }
 
-/// Where the saved login lives. The password only leaves it after the person
-/// passed the [DeviceLock].
+/// Where the saved login lives.
 abstract interface class SavedLoginStore {
   Future<SavedLogin?> read();
   Future<void> save(SavedLogin login);
   Future<void> clear();
-
-  /// Keeps the saved password in step after a password change. Does nothing
-  /// when the saved login is for another address.
-  Future<void> updatePasswordFor(String email, String password);
 }
 
 /// Encrypted with the Android Keystore (flutter_secure_storage).
@@ -79,9 +75,8 @@ class SecureSavedLoginStore implements SavedLoginStore {
       if (raw == null) return null;
       final m = jsonDecode(raw) as Map<String, dynamic>;
       final email = m['email'];
-      final password = m['password'];
-      if (email is! String || password is! String) return null;
-      return SavedLogin(email: email, password: password);
+      if (email is! String) return null;
+      return SavedLogin(email: email);
     } catch (e) {
       debugPrint('Could not read the saved login: $e');
       return null;
@@ -89,20 +84,11 @@ class SecureSavedLoginStore implements SavedLoginStore {
   }
 
   @override
-  Future<void> save(SavedLogin login) => _storage.write(
-    key: _key,
-    value: jsonEncode({'email': login.email, 'password': login.password}),
-  );
+  Future<void> save(SavedLogin login) =>
+      _storage.write(key: _key, value: jsonEncode({'email': login.email}));
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
-
-  @override
-  Future<void> updatePasswordFor(String email, String password) async {
-    final current = await read();
-    if (current == null || current.email != email) return;
-    await save(SavedLogin(email: email, password: password));
-  }
 }
 
 final deviceLockProvider = Provider<DeviceLock>((ref) => LocalAuthDeviceLock());

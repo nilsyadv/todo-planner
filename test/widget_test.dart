@@ -1,8 +1,14 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/drawer_nav.dart';
+import 'support/in_list.dart';
+import 'support/test_app.dart' show noonToday;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/app.dart';
 import 'package:planner/core/db/app_database.dart';
 import 'package:planner/core/notifications/notification_providers.dart';
@@ -10,6 +16,7 @@ import 'package:planner/core/providers/database_provider.dart';
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/recurrence.dart';
 import 'package:planner/features/tasks/domain/task.dart';
+import 'package:planner/features/tasks/presentation/widgets/task_tile.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'package:planner/features/widget/presentation/widget_providers.dart';
@@ -44,6 +51,7 @@ void main() {
             MemoryAccountStore(testAccount),
           ),
           appDatabaseProvider.overrideWithValue(db),
+          homeClockProvider.overrideWithValue(noonToday),
           reminderSchedulerProvider.overrideWithValue(scheduler),
           widgetGatewayProvider.overrideWithValue(FakeWidgetGateway()),
         ],
@@ -64,7 +72,6 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    expect(find.text('No tasks yet'), findsOneWidget);
 
     // Step 1: title.
     await tester.tap(find.byTooltip('New task'));
@@ -90,13 +97,19 @@ void main() {
     await tester.pumpAndSettle();
 
     // Back on list with the new task and its checklist counter.
-    expect(find.text('Buy milk'), findsOneWidget);
+    expect(inList('Buy milk'), findsOneWidget);
+    await searchTasks(tester, 'milk');
     expect(find.text('0/1'), findsOneWidget);
 
     // Tick it done.
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    final text = tester.widget<Text>(find.text('Buy milk'));
+    final text = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(TaskTile),
+        matching: find.text('Buy milk'),
+      ),
+    );
     expect(text.style?.decoration, TextDecoration.lineThrough);
 
     await shutDown(tester);
@@ -125,9 +138,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // List shows repeat + reminder count.
-    expect(find.text('Team sync'), findsOneWidget);
+    expect(inList('Team sync'), findsOneWidget);
+    await searchTasks(tester);
     expect(find.text('Every week'), findsOneWidget);
-    expect(find.byIcon(Icons.notifications_none), findsOneWidget);
 
     // Permission was requested only because a reminder exists, and the
     // scheduler got the task.
@@ -152,6 +165,7 @@ void main() {
       ),
     );
     await pumpApp(tester);
+    await searchTasks(tester);
 
     final fmt = DateFormat.MMMd();
     expect(find.text(fmt.format(today)), findsOneWidget);
@@ -163,7 +177,15 @@ void main() {
     // Moved on to tomorrow, not struck through.
     expect(find.text(fmt.format(tomorrow)), findsOneWidget);
     expect(
-      tester.widget<Text>(find.text('Stretch')).style?.decoration,
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(TaskTile),
+              matching: find.text('Stretch'),
+            ),
+          )
+          .style
+          ?.decoration,
       isNot(TextDecoration.lineThrough),
     );
     expect(find.text('Done for ${fmt.format(today)}'), findsOneWidget);

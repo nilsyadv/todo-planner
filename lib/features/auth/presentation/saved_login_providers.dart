@@ -8,10 +8,9 @@ import 'auth_providers.dart';
 /// A login the person may want saved on this device; the app asks once the
 /// home page is showing (the login page is already gone by then).
 class SaveOffer {
-  const SaveOffer(this.email, this.password);
+  const SaveOffer(this.email);
 
   final String email;
-  final String password;
 }
 
 class SaveOfferController extends Notifier<SaveOffer?> {
@@ -20,16 +19,12 @@ class SaveOfferController extends Notifier<SaveOffer?> {
 
   /// Remembers the offer when it makes sense: the device has a lock and this
   /// exact login is not saved yet.
-  Future<void> offer(String email, String password) async {
+  Future<void> offer(String email) async {
     final normalized = EmailAuthService.normalizeEmail(email);
     if (!await ref.read(deviceLockProvider).isAvailable()) return;
     final saved = await ref.read(savedLoginStoreProvider).read();
-    if (saved != null &&
-        saved.email == normalized &&
-        saved.password == password) {
-      return;
-    }
-    state = SaveOffer(normalized, password);
+    if (saved != null && saved.email == normalized) return;
+    state = SaveOffer(normalized);
   }
 
   void clear() => state = null;
@@ -46,11 +41,9 @@ class SavedLoginController extends AsyncNotifier<String?> {
   Future<String?> build() async =>
       (await ref.watch(savedLoginStoreProvider).read())?.email;
 
-  Future<void> save(String email, String password) async {
+  Future<void> save(String email) async {
     final normalized = EmailAuthService.normalizeEmail(email);
-    await ref
-        .read(savedLoginStoreProvider)
-        .save(SavedLogin(email: normalized, password: password));
+    await ref.read(savedLoginStoreProvider).save(SavedLogin(email: normalized));
     state = AsyncData(normalized);
   }
 
@@ -59,8 +52,10 @@ class SavedLoginController extends AsyncNotifier<String?> {
     state = const AsyncData(null);
   }
 
-  /// Fingerprint or screen lock first, then the normal email login with the
-  /// saved password. Throws [AuthException] with a readable message.
+  /// Fingerprint or screen lock first, then restore the saved account from its
+  /// on-device credential — no password is stored or replayed; the device lock
+  /// is the authentication factor. Throws [AuthException] with a readable
+  /// message.
   Future<void> unlockAndLogIn() async {
     final ok = await ref
         .read(deviceLockProvider)
@@ -73,17 +68,7 @@ class SavedLoginController extends AsyncNotifier<String?> {
         'No saved login found. Log in with your password.',
       );
     }
-    try {
-      await ref
-          .read(authControllerProvider.notifier)
-          .logInWithEmail(email: saved.email, password: saved.password);
-    } on AuthException catch (e) {
-      throw AuthException(
-        '${e.message} If you changed your password, forget the saved login '
-        'and save it again.',
-        code: e.code,
-      );
-    }
+    await ref.read(authControllerProvider.notifier).logInSaved(saved.email);
   }
 }
 

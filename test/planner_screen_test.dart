@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/features/auth/presentation/auth_providers.dart';
 
+import 'support/drawer_nav.dart';
 import 'support/fake_auth.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -88,8 +89,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('AI planner'));
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, 'AI planner');
   }
 
   Future<void> shutDown(WidgetTester tester) async {
@@ -452,8 +452,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('AI planner'));
-      await tester.pumpAndSettle();
+      await openFromDrawer(tester, 'AI planner');
       await typeGoal(tester);
       await tapText(tester, 'Plan');
       expect(find.textContaining('Something went wrong'), findsOneWidget);

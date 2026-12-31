@@ -2,16 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../../auth/presentation/saved_login_providers.dart';
 import '../../onboarding/presentation/tour_providers.dart';
 import 'app_drawer.dart';
-import 'pill_nav.dart';
+import 'top_nav.dart';
 
 /// Lets any tab open the side bar of the shell it lives in.
 final homeScaffoldKey = GlobalKey<ScaffoldState>();
 
-/// The three main pages (Tasks, Calendar, Progress) share a side bar that
-/// holds the profile and every other destination. There is no bottom bar.
+/// The main pages ([NavBranch]) share the top navigation ([TopNav]) and a side
+/// bar with the profile and every other destination. There is no bottom bar.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -30,30 +31,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _asking = true;
     final offers = ref.read(saveOfferProvider.notifier);
     final saved = ref.read(savedLoginProvider.notifier);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        icon: const Icon(Icons.fingerprint),
-        title: const Text('Log in faster next time?'),
-        content: Text(
-          'Save the login for ${offer.email} on this device. Your '
-          'password stays locked: using it needs your fingerprint or '
-          'your screen lock (pattern, PIN or password).',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Not now'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final yes = await askPopup(
+      context,
+      icon: Icons.fingerprint,
+      title: 'Log in faster next time?',
+      message:
+          'Save ${offer.email} for quick unlock on this device. Next time, '
+          'your fingerprint or screen lock (pattern, PIN or password) logs '
+          'you in — no password to type, and none is stored.',
+      confirm: 'Save',
+      cancel: 'Not now',
     );
-    if (yes ?? false) await saved.save(offer.email, offer.password);
+    if (yes) await saved.save(offer.email);
     offers.clear();
     _asking = false;
   }
@@ -77,30 +66,35 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _ask(offer);
       });
     }
-    return Scaffold(
-      key: homeScaffoldKey,
-      drawer: AppDrawer(shell: widget.shell),
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Positioned.fill(child: widget.shell),
-            Positioned.fill(child: PillNav(shell: widget.shell)),
-          ],
+    // Back on any other page returns to Today first.
+    return PopScope(
+      canPop: widget.shell.currentIndex == NavBranch.today.index,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.shell.goBranch(NavBranch.today.index);
+      },
+      child: Scaffold(
+        key: homeScaffoldKey,
+        drawer: AppDrawer(shell: widget.shell),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // On wide screens the main pages show it in their own header.
+              if (topNavInline(
+                context,
+                calendar: widget.shell.currentIndex == NavBranch.calendar.index,
+              ))
+                const SizedBox.shrink()
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: TopNav(shell: widget.shell),
+                ),
+              Expanded(child: widget.shell),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// The ☰ button every main page shows.
-class MenuButton extends StatelessWidget {
-  const MenuButton({super.key});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'Menu',
-    icon: const Icon(Icons.menu),
-    onPressed: () => homeScaffoldKey.currentState?.openDrawer(),
-  );
 }

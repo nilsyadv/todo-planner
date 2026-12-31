@@ -4,7 +4,8 @@ Backup to a file works with no setup. **Google Drive backup needs an OAuth clien
 that only you can create** (it is tied to your Google account and to the app's
 signing key). Without it the Backup screen shows "Not set up in this build".
 
-What the app asks for: the single scope `drive.appdata`. Backups go to a hidden
+What the app asks for: for backup, the single scope `drive.appdata` (sign-in
+also asks for the basic profile and, on its own screen, birthday and gender). Backups go to a hidden
 per-app folder in the user's Drive. The app cannot see any other Drive file, and
 the files do not appear in the Drive UI.
 
@@ -18,7 +19,9 @@ You need **two** OAuth clients in one Google Cloud project:
 ## 1. Project and API
 
 1. https://console.cloud.google.com/ : create a project (e.g. "Planner").
-2. **APIs & Services > Library**: enable **Google Drive API**.
+2. **APIs & Services > Library**: enable **Google Drive API** and
+   **Google People API** (date of birth and gender at sign-in; without it they
+   stay empty and sign-in still works).
 
 ## 2. Consent screen
 
@@ -26,6 +29,9 @@ You need **two** OAuth clients in one Google Cloud project:
 2. User type **External**. Fill app name, support email.
 3. Add scope `.../auth/drive.appdata`. At the time of writing Google lists this
    scope as non-sensitive; check what the console says for your project.
+   Also add `.../auth/user.birthday.read` and `.../auth/user.gender.read`. If
+   the console marks them sensitive, publishing the app needs Google's
+   verification; until then people see an "unverified app" warning.
 4. While the app is in **Testing**, only accounts you list under **Test users**
    can sign in. Add your own Google account.
 

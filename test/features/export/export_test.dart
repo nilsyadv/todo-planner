@@ -62,6 +62,7 @@ void main() {
     await openFromDrawer(tester, 'Backup & restore');
     final tile = find.text('Export tasks as CSV');
     await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(app.backupFiles.savedBytes, hasLength(1));

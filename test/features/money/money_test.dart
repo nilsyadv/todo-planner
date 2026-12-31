@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/core/widgets/popup.dart';
 import 'package:planner/core/db/app_database.dart';
 import 'package:planner/features/backup/data/backup_service.dart';
 import 'package:planner/features/backup/domain/backup_snapshot.dart';
@@ -32,14 +33,11 @@ void main() {
 
   /// The top pill row scrolls sideways: bring Money into view, then tap it.
   Future<void> openMoney(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Money'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Money'));
-    await tester.pumpAndSettle();
+    await openFromDrawer(tester, 'Money');
   }
 
   Finder inDialog(String label) => find.descendant(
-    of: find.byType(AlertDialog),
+    of: find.byType(Popup),
     matching: find.widgetWithText(TextField, label),
   );
 
@@ -235,7 +233,7 @@ void main() {
         source,
         MemorySafetyCopyStore(),
       ).exportJson();
-      expect(jsonDecode(json)['schemaVersion'], 4);
+      expect(jsonDecode(json)['schemaVersion'], 9);
       final svc = BackupService(target, MemorySafetyCopyStore());
       await svc.restore(svc.parse(json));
 
@@ -297,14 +295,13 @@ void main() {
   });
 
   group('screen', () {
-    testWidgets('open from the side bar and the top pill', (tester) async {
+    testWidgets('open from the side bar', (tester) async {
       final app = TestApp();
       await app.pump(tester);
-      expect(find.text('Money'), findsOneWidget, reason: 'the top pill');
       await openFromDrawer(tester, 'Money');
       expect(find.text('Left this month'), findsOneWidget);
-      expect(find.text('Add expense'), findsOneWidget);
-      expect(find.text('Monthly bills'), findsOneWidget);
+      expect(find.text('Add an expense'), findsOneWidget);
+      expect(find.text('Bills to pay'), findsOneWidget);
       await app.shutDown(tester);
     });
 
@@ -314,15 +311,20 @@ void main() {
       await openMoney(tester);
 
       await tester.enterText(find.byType(TextField).at(0), '12.50');
+      await tester.ensureVisible(find.text('Note'));
+      await tester.tap(find.text('Note'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), 'Milk');
-      await tester.tap(find.text('Add expense'));
+      await tester.ensureVisible(find.text('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add'));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Expense added'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      expect(find.text('-\$12.50'), findsNWidgets(2)); // total and row
-      expect(find.text('Milk'), findsWidgets); // the list and the insights
+      expect(find.text('-\$12.50'), findsOneWidget); // left this month
+      expect(find.text('Milk'), findsOneWidget);
       final rows = (await tester.runAsync(
         () => DriftMoneyRepository(app.db).watchEntries().first,
       ))!;
@@ -337,7 +339,8 @@ void main() {
       final app = TestApp();
       await app.pump(tester);
       await openMoney(tester);
-      await tester.tap(find.text('Add expense'));
+      await tester.ensureVisible(find.text('Add'));
+      await tester.tap(find.text('Add'));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Enter an amount like 12.50'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
@@ -363,11 +366,12 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Rent'), findsWidgets);
-      expect(find.text('0/1 paid · \$1,685'), findsOneWidget);
 
-      await tester.tap(find.byType(Checkbox));
+      await tester.ensureVisible(find.text('Mark paid'));
       await tester.pumpAndSettle();
-      expect(find.text('1/1 paid · \$1,685'), findsOneWidget);
+      await tester.tap(find.text('Mark paid'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark paid'), findsNothing);
       expect(find.text('Paid'), findsOneWidget);
       expect(find.text('-\$1,685'), findsOneWidget, reason: 'now spent');
       await app.shutDown(tester);
@@ -389,7 +393,12 @@ void main() {
       await tester.tap(find.byTooltip('Add income'));
       await tester.pumpAndSettle();
       await tester.enterText(inDialog('Amount'), '2000');
-      await tester.tap(find.text('Add'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Popup),
+          matching: find.text('Add'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('+\$2,000'), findsOneWidget);
 

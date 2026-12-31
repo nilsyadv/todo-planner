@@ -14,6 +14,7 @@ class AppThemeOption {
     this.seed,
     this.motif, {
     this.forceDark = false,
+    this.forceLight = false,
     this.font,
     this.tagline = '',
     this.iconId,
@@ -30,6 +31,9 @@ class AppThemeOption {
   /// Always dark (e.g. Jarvis), whatever the light/dark setting says.
   final bool forceDark;
 
+  /// Always light (Daylight), whatever the light/dark setting says.
+  final bool forceLight;
+
   /// Google Fonts family used unless the person picks another; null = default.
   final String? font;
   final String tagline;
@@ -45,12 +49,29 @@ class AppThemeOption {
   String get launcherIcon => iconId ?? id;
 }
 
-const defaultThemeId = 'paper';
+const defaultThemeId = 'daylight';
 
-/// Order = order shown in the theme screen. All free. Every theme is built to
-/// be easy on the eyes: muted colours, no pure black or pure white, soft
-/// contrast and no neon.
+/// Order = order shown in the theme screen. All free. Daylight is the
+/// default (white cards on a pale lavender page, navy ink, Inter); Glass is
+/// frosted cards on colour blobs; the calm themes are built to be easy on
+/// the eyes: muted colours, no pure black or pure white, soft contrast.
 const appThemeOptions = <AppThemeOption>[
+  AppThemeOption(
+    'daylight',
+    'Daylight',
+    Color(0xFF151A3B),
+    WallpaperMotif.daylight,
+    forceLight: true,
+    font: 'Inter',
+    tagline: 'Clean white cards on soft lavender light',
+  ),
+  AppThemeOption(
+    'glass',
+    'Glass',
+    Color(0xFF5B4FCF),
+    WallpaperMotif.glass,
+    tagline: 'Frosted glass on soft indigo and peach light',
+  ),
   AppThemeOption(
     'paper',
     'Paper',
@@ -132,6 +153,9 @@ class AppSettings {
     this.nagMinutes = 0,
     this.focusMinutes = 25,
     this.breakMinutes = 5,
+    this.focusGoalMinutes = 120,
+    this.focusSound = '',
+    this.clockBlack = true,
     this.focusBlocking = false,
     this.blockedApps = const [],
     this.blockSilence = true,
@@ -179,6 +203,15 @@ class AppSettings {
   final int focusMinutes;
   final int breakMinutes;
 
+  /// Focus time to reach each day.
+  final int focusGoalMinutes;
+
+  /// Plays while a Pomodoro block runs: a [FocusMode] name, '' = silent.
+  final String focusSound;
+
+  /// Focus clock cards: black, or the colours of the app theme.
+  final bool clockBlack;
+
   /// Master switch: cover distracting apps during a focus session.
   final bool focusBlocking;
 
@@ -189,7 +222,7 @@ class AppSettings {
   final bool blockSilence;
 
   /// Block during a Pomodoro focus block / in the Focus clock's study, gym
-  /// and meditation modes.
+  /// and calm modes.
   final bool blockWithPomodoro;
   final bool blockWithClock;
 
@@ -222,6 +255,9 @@ class AppSettings {
     int? nagMinutes,
     int? focusMinutes,
     int? breakMinutes,
+    int? focusGoalMinutes,
+    String? focusSound,
+    bool? clockBlack,
     bool? focusBlocking,
     List<String>? blockedApps,
     bool? blockSilence,
@@ -248,6 +284,9 @@ class AppSettings {
     nagMinutes: nagMinutes ?? this.nagMinutes,
     focusMinutes: focusMinutes ?? this.focusMinutes,
     breakMinutes: breakMinutes ?? this.breakMinutes,
+    focusGoalMinutes: focusGoalMinutes ?? this.focusGoalMinutes,
+    focusSound: focusSound ?? this.focusSound,
+    clockBlack: clockBlack ?? this.clockBlack,
     focusBlocking: focusBlocking ?? this.focusBlocking,
     blockedApps: blockedApps ?? this.blockedApps,
     blockSilence: blockSilence ?? this.blockSilence,

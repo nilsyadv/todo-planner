@@ -8,6 +8,8 @@ import 'package:planner/features/auth/data/google_account_picker.dart';
 import 'package:planner/features/auth/data/profile_fetch.dart';
 import 'package:planner/features/auth/domain/account.dart';
 import 'package:planner/core/platform/user_media.dart';
+import 'package:planner/features/shell/presentation/profile_dialog.dart'
+    show birthdayLabel;
 
 class _Picker implements GoogleAccountPicker {
   @override
@@ -203,6 +205,75 @@ void main() {
     expect(Account.nameFromEmail('tester@example.com'), 'Tester');
     expect(Account.nameFromEmail('dev123@x.com'), 'Dev');
     expect(Account.nameFromEmail('123@x.com'), '');
+  });
+
+  group('birthday and gender after Google sign-in', () {
+    MockClient people() => MockClient((r) async {
+      final full = r.headers['Authorization'] == 'Bearer full';
+      return http.Response(
+        jsonEncode({
+          'names': [
+            {'displayName': 'Sam Lee'},
+          ],
+          if (full)
+            'birthdays': [
+              {
+                'date': {'month': 5, 'day': 17},
+                'metadata': {
+                  'source': {'type': 'PROFILE'},
+                },
+              },
+              {
+                'date': {'year': 1992, 'month': 5, 'day': 17},
+              },
+            ],
+          if (full)
+            'genders': [
+              {'value': 'female'},
+            ],
+        }),
+        200,
+      );
+    });
+    const basic = {'Authorization': 'Bearer basic'};
+
+    test('allowed: both arrive, and the date with a year wins', () async {
+      final i = await fetchGoogleDetails(
+        basic,
+        askMore: () async => {'Authorization': 'Bearer full'},
+        client: people(),
+      );
+      expect(i.birthday, DateTime(1992, 5, 17));
+      expect(i.gender, 'Female');
+    });
+
+    test('declined or failed: the basic profile still arrives', () async {
+      for (final ask in <Future<Map<String, String>?> Function()>[
+        () async => null,
+        () async => throw Exception('cancelled'),
+      ]) {
+        final i = await fetchGoogleDetails(
+          basic,
+          askMore: ask,
+          client: people(),
+        );
+        expect(i.name, 'Sam Lee');
+        expect(i.birthday, isNull);
+        expect(i.gender, isNull);
+      }
+    });
+
+    test('a birthday without a year never shows a made-up year', () {
+      final i = parseGooglePerson({
+        'birthdays': [
+          {
+            'date': {'month': 7, 'day': 4},
+          },
+        ],
+      });
+      expect(birthdayLabel(i.birthday!), 'July 4');
+      expect(birthdayLabel(DateTime(1990, 7, 4)), 'July 4, 1990');
+    });
   });
 }
 

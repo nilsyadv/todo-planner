@@ -1,38 +1,73 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../categories/presentation/screens/categories_screen.dart';
+import '../../shell/presentation/top_nav.dart';
 import '../../templates/presentation/templates_screen.dart';
 
-/// Categories and templates on one page: two tabs.
+/// Categories and templates on one page. The address says which one shows
+/// (`/library`, `/library?tab=templates`), so links always land right.
 class LibraryScreen extends ConsumerStatefulWidget {
-  const LibraryScreen({super.key, this.initialTab = 0});
+  const LibraryScreen({super.key, this.templates = false});
 
-  /// 0 = Categories, 1 = Templates.
-  final int initialTab;
+  final bool templates;
 
   @override
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends ConsumerState<LibraryScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(
-    length: 2,
-    vsync: this,
-    initialIndex: widget.initialTab.clamp(0, 1),
-  )..addListener(() => setState(() {}));
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _templates = GlobalKey<TemplatesViewState>();
   bool _templateOpen = false;
 
   @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  void didUpdateWidget(LibraryScreen old) {
+    super.didUpdateWidget(old);
+    if (!widget.templates) _templateOpen = false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final inline = topNavInline(context);
+    final views = SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: false, label: Text('Categories')),
+        ButtonSegment(value: true, label: Text('Templates')),
+      ],
+      selected: {widget.templates},
+      onSelectionChanged: (v) =>
+          context.go(v.first ? '/library?tab=templates' : '/library'),
+    );
+    final add = PageAction(
+      'New category',
+      tooltip: 'Add category',
+      onPressed: () => editCategory(context, ref, null),
+    );
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MainPageHeader(
+          left: PageTitle(widget.templates ? 'Templates' : 'Categories'),
+          right: inline
+              ? views
+              : widget.templates
+              ? const SizedBox.shrink()
+              : add,
+        ),
+        if (!inline) ...[
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: views,
+          ),
+        ],
+        const SizedBox(height: 14),
+      ],
+    );
+
     return PopScope(
       // Back first closes an open template, then leaves the page.
       canPop: !_templateOpen,
@@ -40,95 +75,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         if (!didPop) _templates.currentState?.close();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Categories & templates'),
-          // Two pill tabs in the theme's colours, not a plain underline.
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(60),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Container(
-                height: 46,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: TabBar(
-                  controller: _tabs,
-                  dividerColor: Colors.transparent,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  splashFactory: NoSplash.splashFactory,
-                  indicator: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  labelColor: Theme.of(context).colorScheme.onPrimary,
-                  unselectedLabelColor: Theme.of(context)
-                      .colorScheme
-                      .onSurfaceVariant,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-                  tabs: const [
-                    Tab(
-                      height: 38,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.label_outline, size: 18),
-                          SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Categories',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Tab(
-                      height: 38,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.dashboard_customize_outlined, size: 18),
-                          SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Templates',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        floatingActionButton: _tabs.index == 0
-            ? FloatingActionButton.extended(
-                heroTag: null,
-                shape: const StadiumBorder(),
-                tooltip: 'Add category',
-                onPressed: () => editCategory(context, ref, null),
-                icon: const Icon(Icons.add),
-                label: const Text('New category'),
-              )
-            : null,
-        body: TabBarView(
-          controller: _tabs,
-          children: [
-            const CategoriesView(),
-            TemplatesView(
-              key: _templates,
-              onOpenChanged: (open) => setState(() => _templateOpen = open),
-            ),
-          ],
+        body: SafeArea(
+          bottom: false,
+          child: widget.templates
+              ? TemplatesView(
+                  key: _templates,
+                  header: header,
+                  onOpenChanged: (open) => setState(() => _templateOpen = open),
+                )
+              : CategoriesView(header: header, action: inline ? add : null),
         ),
       ),
     );

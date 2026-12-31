@@ -172,11 +172,8 @@ class SocialAuthGateway implements AuthGateway {
     try {
       await ensureGoogleSignInReady(_googleClientId);
       final a = await GoogleSignIn.instance.authenticate();
-      // Birthday and gender need extra (read-only) permissions. Asking is
-      // best effort: declining still signs the user in.
-      // One consent screen only: basic profile plus the app's hidden Drive
-      // folder (so backup works without asking again). Birthday and gender are
-      // not requested (extra, sensitive screens); the profile dialog has them.
+      // First screen: basic profile plus the app's hidden Drive folder (so
+      // backup works without asking again).
       var info = const ProfileInfo();
       const scopes = [
         'https://www.googleapis.com/auth/userinfo.profile',
@@ -204,7 +201,19 @@ class SocialAuthGateway implements AuthGateway {
         );
       }
       try {
-        info = await fetchGoogleProfile(headers);
+        // Second screen: birthday and gender. Kept apart from the first one,
+        // so declining it still signs the person in.
+        final client = a.authorizationClient;
+        info = await fetchGoogleDetails(
+          headers,
+          askMore: () async =>
+              await client.authorizationHeaders(googleDetailScopes) ??
+              await client.authorizationHeaders(
+                googleDetailScopes,
+                promptIfNecessary: true,
+              ),
+          client: _client,
+        );
       } catch (e) {
         debugPrint('Google profile details not available: $e');
       }

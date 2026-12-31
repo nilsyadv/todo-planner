@@ -8,8 +8,23 @@ const num = (v, fallback) => {
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
 };
 
+const accessToken = env.PROXY_ACCESS_TOKEN ?? '';
+// Fail closed: without a shared token the proxy is an open relay (anyone can
+// drive /v1/mail/reset to send branded reset mail, and /v1/plan to any
+// provider). Refuse to start unprotected in production; allow it in dev so the
+// LAN flow still works.
+if (!accessToken && env.NODE_ENV === 'production') {
+  console.error(
+    JSON.stringify({
+      level: 'fatal',
+      error: 'PROXY_ACCESS_TOKEN is required when NODE_ENV=production',
+    }),
+  );
+  process.exit(1);
+}
+
 const { handler } = createApp({
-  accessToken: env.PROXY_ACCESS_TOKEN ?? '',
+  accessToken,
   rateLimitMax: num(env.RATE_LIMIT_MAX, 30),
   rateLimitWindowMs: num(env.RATE_LIMIT_WINDOW_SEC, 600) * 1000,
   upstreamTimeoutMs: num(env.UPSTREAM_TIMEOUT_MS, 60_000),

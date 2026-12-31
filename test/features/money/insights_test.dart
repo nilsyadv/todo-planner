@@ -17,10 +17,40 @@ MoneyEntry e(
 );
 
 void main() {
+  group('spendPerDay', () {
+    MonthSummary sum({int income = 310000, int spent = 100000}) => MonthSummary(
+      incomeCents: income,
+      spentCents: spent,
+      byCategory: const [],
+      billsTotalCents: 0,
+      billsPaidCents: 0,
+    );
+    int? per(MonthSummary s, {int bills = 0, DateTime? month}) => spendPerDay(
+      month: month ?? DateTime(2026, 12),
+      today: DateTime(2026, 12, 22),
+      summary: s,
+      unpaidBillsCents: bills,
+    );
+
+    test('what is left after unpaid bills, over the days left with today', () {
+      expect(per(sum()), 21000, reason: '10 days');
+      expect(per(sum(), bills: 10000), 20000);
+    });
+
+    test('negative when the bills need more than is left', () {
+      expect(per(sum(), bills: 300000), isNegative);
+    });
+
+    test('nothing for another month or without income', () {
+      expect(per(sum(), month: DateTime(2026, 11)), isNull);
+      expect(per(sum(income: 0)), isNull);
+    });
+  });
+
   final today = DateTime(2026, 12, 10);
   final dec = DateTime(2026, 12, 1);
 
-  test('pace, projection and change against last month', () {
+  test('pace, projection and savings', () {
     final i = computeInsights(
       month: dec,
       today: today,
@@ -33,15 +63,31 @@ void main() {
       bills: const [],
       payments: const [],
     );
-    expect(i.daysCounted, 10);
-    expect(i.dailyAverageCents, 1500); // 15000 / 10 days
+    expect(i.everydayAverageCents, 1500); // 15000 / 10 days
     expect(i.projectedSpendCents, 46500); // 1500 * 31
-    expect(i.previousSpentCents, 30000);
-    expect(i.changePercent, closeTo(-50, 0.001));
     expect(i.savingsPercent, closeTo(85, 0.001));
-    expect(i.biggest!.amountCents, 10000);
-    expect(i.topCategory, 'groceries');
-    expect(i.topCategoryPercent, closeTo(66.67, 0.01));
+    expect(i.everydayByDay, hasLength(31));
+    expect(i.everydayByDay[1], 10000);
+    expect(i.everydayByDay[4], 5000);
+  });
+
+  test('rent counts once in the estimate, unpaid bills are added', () {
+    const net = Bill(id: 'n', name: 'Internet', amountCents: 4900, dueDay: 28);
+    final i = computeInsights(
+      month: dec,
+      today: today,
+      entries: [
+        e('2026-12-01', 120000, cat: 'rent'),
+        e('2026-12-05', 10000),
+        e('2026-12-20', 7000), // written down ahead: not part of the pace
+      ],
+      bills: const [net],
+      payments: const [],
+    );
+    expect(i.everydayByDay.first, 0, reason: 'rent is not everyday spending');
+    expect(i.everydayAverageCents, 1000);
+    // rent + the planned 7000 + the bill + 1000 a day for 31 days
+    expect(i.projectedSpendCents, 120000 + 7000 + 4900 + 31000);
   });
 
   test('a past month counts all its days and has no projection', () {
@@ -52,10 +98,8 @@ void main() {
       bills: const [],
       payments: const [],
     );
-    expect(i.daysCounted, 30);
-    expect(i.dailyAverageCents, 1000);
+    expect(i.everydayAverageCents, 1000);
     expect(i.projectedSpendCents, isNull);
-    expect(i.changePercent, isNull, reason: 'no spending the month before');
   });
 
   test('an empty month and a future month have nothing to say', () {
@@ -66,13 +110,12 @@ void main() {
       bills: const [],
       payments: const [],
     );
-    expect(i.dailyAverageCents, isNull);
+    expect(i.everydayAverageCents, isNull);
     expect(i.savingsPercent, isNull);
-    expect(i.biggest, isNull);
-    expect(i.topCategory, isNull);
+    expect(i.projectedSpendCents, isNull);
   });
 
-  test('next bill, overdue and paid bills', () {
+  test('only bills without a payment are still to pay', () {
     const rent = Bill(id: 'r', name: 'Rent', amountCents: 80000, dueDay: 3);
     const net = Bill(id: 'n', name: 'Internet', amountCents: 3000, dueDay: 15);
     const gym = Bill(id: 'g', name: 'Gym', amountCents: 2000, dueDay: 28);
@@ -85,13 +128,10 @@ void main() {
         BillPayment(billId: 'g', month: '2026-12', amountCents: 2000),
       ],
     );
-    expect(i.unpaidBills, 2);
-    expect(i.overdueBills, 1, reason: 'rent was due on the 3rd');
-    expect(i.nextBill!.name, 'Internet');
-    expect(i.nextBillDue, DateTime(2026, 12, 15));
+    expect(i.unpaidBillsCents, 83000);
   });
 
-  test('every bill paid: no next bill', () {
+  test('every bill paid: nothing kept back', () {
     const rent = Bill(id: 'r', name: 'Rent', amountCents: 80000, dueDay: 3);
     final i = computeInsights(
       month: dec,
@@ -102,7 +142,6 @@ void main() {
         BillPayment(billId: 'r', month: '2026-12', amountCents: 80000),
       ],
     );
-    expect(i.nextBill, isNull);
-    expect(i.overdueBills, 0);
+    expect(i.unpaidBillsCents, 0);
   });
 }

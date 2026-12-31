@@ -25,6 +25,14 @@ enum WallpaperMotif {
   /// Eye-comfort themes: a flat, softly tinted page with no art, muted
   /// colours and no pure black or white.
   calm,
+
+  /// Glassmorphism: periwinkle page with big soft colour blobs (indigo,
+  /// violet, peach) behind frosted, translucent cards.
+  glass,
+
+  /// Daylight: a pale grey-lavender page with soft lavender and sky glows in
+  /// the lower corners, white cards, navy ink, lime / periwinkle accents.
+  daylight,
 }
 
 /// Everything a theme changes besides the Material color scheme: the
@@ -112,6 +120,36 @@ class WallpaperTheme extends ThemeExtension<WallpaperTheme> {
         cardBorder: dark
             ? Colors.white.withValues(alpha: 0.07)
             : Colors.white.withValues(alpha: 0.7),
+        photoPath: photoPath,
+      );
+    }
+    if (motif == WallpaperMotif.daylight) {
+      return WallpaperTheme(
+        top: dark ? const Color(0xFF0E1120) : const Color(0xFFF3F4F8),
+        bottom: dark ? const Color(0xFF151935) : const Color(0xFFE6E8F4),
+        card: dark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.white.withValues(alpha: 0.62),
+        accent: dark ? const Color(0xFFC5E36A) : const Color(0xFF151A3B),
+        motif: motif,
+        cardBorder: dark
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.95),
+        photoPath: photoPath,
+      );
+    }
+    if (motif == WallpaperMotif.glass) {
+      return WallpaperTheme(
+        top: dark ? const Color(0xFF14143A) : const Color(0xFFDCE2FF),
+        bottom: dark ? const Color(0xFF1D1642) : const Color(0xFFEFEAFF),
+        card: dark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.58),
+        accent: dark ? const Color(0xFFA9A2FF) : const Color(0xFF5B4FCF),
+        motif: motif,
+        cardBorder: dark
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.85),
         photoPath: photoPath,
       );
     }
@@ -242,6 +280,16 @@ Color cardShadow(BuildContext context) {
   if (w.motif == WallpaperMotif.frost) {
     return Colors.black.withValues(alpha: dark ? 0.4 : 0.10);
   }
+  if (w.motif == WallpaperMotif.daylight) {
+    return dark
+        ? Colors.black.withValues(alpha: 0.4)
+        : const Color(0xFF1B2150).withValues(alpha: 0.06);
+  }
+  if (w.motif == WallpaperMotif.glass) {
+    return dark
+        ? Colors.black.withValues(alpha: 0.45)
+        : const Color(0xFF3B3B98).withValues(alpha: 0.12);
+  }
   return (dark ? Colors.black : w.accent).withValues(alpha: dark ? 0.5 : 0.28);
 }
 
@@ -339,6 +387,68 @@ class _MotifPainter extends CustomPainter {
       case WallpaperMotif.plain:
       case WallpaperMotif.calm:
         break; // a clean page: no art
+      case WallpaperMotif.daylight:
+        // Quiet light: lavender low on the left, sky blue low on the right.
+        final k = dark ? 0.30 : 0.70;
+        void glow(Offset c, double r, Color color) {
+          canvas.drawCircle(
+            c,
+            r,
+            Paint()
+              ..shader = ui.Gradient.radial(c, r, [
+                color.withValues(alpha: k),
+                color.withValues(alpha: 0),
+              ]),
+          );
+        }
+
+        glow(
+          Offset(w * -0.05, h * 0.95),
+          u * 0.95,
+          dark ? const Color(0xFF3A3F9A) : const Color(0xFFC3C7F4),
+        );
+        glow(
+          Offset(w * 1.05, h * 1.0),
+          u * 0.85,
+          dark ? const Color(0xFF1F4E7A) : const Color(0xFFCBE2F2),
+        );
+        glow(
+          Offset(w * 0.5, h * -0.1),
+          u * 0.7,
+          dark ? const Color(0xFF1A1E3A) : Colors.white,
+        );
+      case WallpaperMotif.glass:
+        // Big soft colour blobs: what the frosted cards blur.
+        final blobs = dark
+            ? const [
+                Color(0xFF4B3FD0),
+                Color(0xFF8A3FC0),
+                Color(0xFFB8603A),
+                Color(0xFF2F6BD8),
+              ]
+            : const [
+                Color(0xFF7F8CFF),
+                Color(0xFFB79CFF),
+                Color(0xFFFFB38A),
+                Color(0xFF8CC4FF),
+              ];
+        final k = dark ? 0.55 : 0.75;
+        void blob(Offset c, double r, Color color) {
+          canvas.drawCircle(
+            c,
+            r,
+            Paint()
+              ..shader = ui.Gradient.radial(c, r, [
+                color.withValues(alpha: k),
+                color.withValues(alpha: 0),
+              ]),
+          );
+        }
+
+        blob(Offset(w * 0.08, h * 0.10), u * 0.85, blobs[0]);
+        blob(Offset(w * 0.98, h * 0.30), u * 0.75, blobs[1]);
+        blob(Offset(w * 0.15, h * 0.88), u * 0.80, blobs[2]);
+        blob(Offset(w * 0.85, h * 0.95), u * 0.70, blobs[3]);
       case WallpaperMotif.frost:
         // Soft warm light, like a lamp on a wall.
         _glow(

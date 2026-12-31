@@ -41,6 +41,10 @@ class BackupService {
         moneyEntries: await _db.select(_db.moneyEntries).get(),
         bills: await _db.select(_db.bills).get(),
         billPayments: await _db.select(_db.billPayments).get(),
+        dayLogs: await _db.select(_db.dayLogs).get(),
+        goals: await _db.select(_db.goals).get(),
+        goalLogs: await _db.select(_db.goalLogs).get(),
+        focusPlans: await _db.select(_db.focusPlans).get(),
       );
     });
   }
@@ -64,40 +68,63 @@ class BackupService {
     final safety = await _safety.save(await exportJson());
 
     await _db.transaction(() async {
-      // Children first, parents last (foreign keys are enforced).
-      await _db.delete(_db.billPayments).go();
-      await _db.delete(_db.bills).go();
-      await _db.delete(_db.moneyEntries).go();
-      await _db.delete(_db.notes).go();
-      await _db.delete(_db.attachments).go();
-      await _db.delete(_db.focusSessions).go();
-      await _db.delete(_db.habitLogs).go();
-      await _db.delete(_db.habits).go();
-      await _db.delete(_db.taskCompletions).go();
-      await _db.delete(_db.recurrenceExceptions).go();
-      await _db.delete(_db.reminders).go();
-      await _db.delete(_db.subtasks).go();
-      await _db.delete(_db.tasks).go();
-      await _db.delete(_db.categories).go();
+      await _deleteAllRows();
 
       await _db.batch((b) {
         b.insertAll(_db.categories, snapshot.categories);
+        // Goals point to habits, tasks point to goals.
+        b.insertAll(_db.habits, snapshot.habits);
+        b.insertAll(_db.goals, snapshot.goals);
         b.insertAll(_db.tasks, snapshot.tasks);
         b.insertAll(_db.subtasks, snapshot.subtasks);
         b.insertAll(_db.reminders, snapshot.reminders);
         b.insertAll(_db.recurrenceExceptions, snapshot.recurrenceExceptions);
         b.insertAll(_db.taskCompletions, snapshot.completions);
         b.insertAll(_db.notes, snapshot.notes);
-        b.insertAll(_db.habits, snapshot.habits);
         b.insertAll(_db.habitLogs, snapshot.habitLogs);
         b.insertAll(_db.focusSessions, snapshot.focusSessions);
         b.insertAll(_db.attachments, snapshot.attachments);
         b.insertAll(_db.moneyEntries, snapshot.moneyEntries);
         b.insertAll(_db.bills, snapshot.bills);
         b.insertAll(_db.billPayments, snapshot.billPayments);
+        b.insertAll(_db.dayLogs, snapshot.dayLogs);
+        b.insertAll(_db.goalLogs, snapshot.goalLogs);
+        b.insertAll(_db.focusPlans, snapshot.focusPlans);
       });
     });
 
     return RestoreResult(summary: snapshot.summary, safetyCopy: safety);
+  }
+
+  /// Erases every row (soft-deleted included) and reclaims the freed pages so
+  /// no personal data lingers in the file. Used when offloading this device's
+  /// copy to the cloud on sign-out. The caller must already hold a verified
+  /// cloud backup: this does not make one.
+  Future<void> clearAll() async {
+    await _db.transaction(_deleteAllRows);
+    // VACUUM cannot run inside a transaction; overwrite the freed pages.
+    await _db.customStatement('VACUUM');
+  }
+
+  Future<void> _deleteAllRows() async {
+    // Children first, parents last (foreign keys are enforced).
+    await _db.delete(_db.goalLogs).go();
+    await _db.delete(_db.focusPlans).go();
+    await _db.delete(_db.dayLogs).go();
+    await _db.delete(_db.billPayments).go();
+    await _db.delete(_db.bills).go();
+    await _db.delete(_db.moneyEntries).go();
+    await _db.delete(_db.notes).go();
+    await _db.delete(_db.attachments).go();
+    await _db.delete(_db.focusSessions).go();
+    await _db.delete(_db.habitLogs).go();
+    await _db.delete(_db.taskCompletions).go();
+    await _db.delete(_db.recurrenceExceptions).go();
+    await _db.delete(_db.reminders).go();
+    await _db.delete(_db.subtasks).go();
+    await _db.delete(_db.tasks).go();
+    await _db.delete(_db.goals).go();
+    await _db.delete(_db.habits).go();
+    await _db.delete(_db.categories).go();
   }
 }

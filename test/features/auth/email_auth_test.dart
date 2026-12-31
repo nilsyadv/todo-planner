@@ -122,6 +122,44 @@ void main() {
       );
     });
 
+    test(
+      'the lockout survives a restart (persisted on the credential)',
+      () async {
+        await service.signUp(name: '', email: 'a@b.co', password: 'longenough');
+        for (var i = 0; i < 5; i++) {
+          await expectLater(
+            service.logIn(email: 'a@b.co', password: 'bad-password'),
+            throwsA(isA<AuthException>()),
+          );
+        }
+        // A fresh service over the same store = the app relaunched. The lock
+        // must still hold instead of resetting to zero.
+        final afterRestart = EmailAuthService(
+          store,
+          iterations: 50,
+          clock: () => now,
+        );
+        await expectLater(
+          afterRestart.logIn(email: 'a@b.co', password: 'longenough'),
+          throwsA(
+            isA<AuthException>().having(
+              (e) => e.message,
+              'message',
+              contains('Wait'),
+            ),
+          ),
+        );
+        now = now.add(const Duration(seconds: 31));
+        expect(
+          (await afterRestart.logIn(
+            email: 'a@b.co',
+            password: 'longenough',
+          )).email,
+          'a@b.co',
+        );
+      },
+    );
+
     test('hashing is PBKDF2-HMAC-SHA256 (RFC 7914 known answer)', () {
       // PBKDF2-HMAC-SHA-256("passwd", "salt", c=1, dkLen=32).
       final out = EmailAuthService.pbkdf2(

@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/in_list.dart';
+
 import 'package:material_ui/material_ui.dart' show Size;
 import 'package:planner/features/tasks/data/drift_task_repository.dart';
 import 'package:planner/features/tasks/domain/task.dart';
 
 import '../../support/test_app.dart';
 
-/// The home page has no right-hand pane any more: on a tablet it is the same
-/// single column (a grid) as on a phone, and a task opens as its own page.
+/// Today has no right-hand pane: a task opens as its own page at any size.
 void main() {
   setUpAll(TestApp.setUpAll);
 
@@ -19,7 +21,7 @@ void main() {
     await DriftTaskRepository(app.db)
         .createTask(TaskDraft(title: 'Plan trip', dueAt: today));
     await app.pump(tester, size: tablet);
-    expect(find.text('Plan trip'), findsOneWidget);
+    expect(inList('Plan trip'), findsOneWidget);
     expect(find.text('Select a task'), findsNothing);
     await app.shutDown(tester);
   });
@@ -29,10 +31,9 @@ void main() {
     await DriftTaskRepository(app.db)
         .createTask(TaskDraft(title: 'Plan trip', dueAt: today));
     await app.pump(tester, size: tablet);
-    await tester.tap(find.text('Plan trip'));
+    await tester.tap(inList('Plan trip'));
     await tester.pumpAndSettle();
     expect(find.text('Edit task'), findsOneWidget);
-    expect(find.textContaining("What's up"), findsNothing, reason: 'new page');
     await app.shutDown(tester);
   });
 
@@ -41,7 +42,7 @@ void main() {
     await DriftTaskRepository(app.db)
         .createTask(TaskDraft(title: 'Plan trip', dueAt: today));
     await app.pump(tester);
-    await tester.tap(find.text('Plan trip'));
+    await tester.tap(inList('Plan trip'));
     await tester.pumpAndSettle();
     expect(find.text('Edit task'), findsOneWidget);
     await app.shutDown(tester);

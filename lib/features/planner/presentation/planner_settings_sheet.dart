@@ -2,16 +2,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../domain/planner_settings.dart';
 import 'planner_providers.dart';
 
 /// Provider, model, the user's own API key and the proxy address.
 /// Returns true if the user saved.
 Future<bool> showPlannerSettings(BuildContext context) async {
-  final saved = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  final saved = await showPopup<bool>(
+    context,
+    form: true,
     builder: (_) => const PlannerSettingsSheet(),
   );
   return saved ?? false;
@@ -94,35 +94,32 @@ class _PlannerSettingsSheetState extends ConsumerState<PlannerSettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final inset = MediaQuery.of(context).viewInsets.bottom;
-
     if (!_loaded) {
-      return const SizedBox(
-        height: 160,
-        child: Center(child: CircularProgressIndicator()),
+      return const Popup(
+        title: 'AI planner settings',
+        children: [
+          SizedBox(
+            height: 160,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + inset),
-      child: SingleChildScrollView(
-        child: Form(
+    return Popup(
+      title: 'AI planner settings',
+      subtitle:
+          'You bring your own AI key. It is stored encrypted on this '
+          'phone and sent, with your goal, to the proxy address below '
+          'for each plan. Use a proxy you run or trust.',
+      maxWidth: 520,
+      main: FilledButton(onPressed: _save, child: const Text('Save')),
+      children: [
+        Form(
           key: _form,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('AI planner settings', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(
-                'You bring your own AI key. It is stored encrypted on this '
-                'phone and sent, with your goal, to the proxy address below '
-                'for each plan. Use a proxy you run or trust.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16),
               DropdownButtonFormField<AiProvider>(
                 isExpanded: true,
                 initialValue: _provider,
@@ -190,8 +187,6 @@ class _PlannerSettingsSheetState extends ConsumerState<PlannerSettingsSheet> {
                   labelText: 'Proxy access token (optional)',
                 ),
               ),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _save, child: const Text('Save')),
               if (_key.text.isNotEmpty)
                 TextButton(
                   onPressed: () => _save(clearKey: true),
@@ -200,7 +195,7 @@ class _PlannerSettingsSheetState extends ConsumerState<PlannerSettingsSheet> {
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

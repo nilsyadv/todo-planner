@@ -55,15 +55,15 @@ void main() {
     await tester.tap(add);
     await tester.pumpAndSettle();
     // Untick the five weekdays.
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.byType(FilterChip).at(i));
+    for (final day in ['Mo', 'Tu', 'We', 'Th', 'Fr']) {
+      await tester.tap(find.text(day));
     }
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Pick at least one day.'), findsOneWidget);
     expect(app.settingsStore.settings.blockSchedules, isEmpty);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await app.shutDown(tester);
   });

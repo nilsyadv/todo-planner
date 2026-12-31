@@ -90,7 +90,7 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     expect(app.scheduler.syncCount, greaterThan(0));
-    await tester.tap(find.byTooltip('Menu').first);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     final item = find.descendant(
       of: find.byType(Drawer),

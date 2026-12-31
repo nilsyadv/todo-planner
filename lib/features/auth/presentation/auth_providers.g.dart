@@ -264,7 +264,7 @@ final class AuthControllerProvider
   AuthController create() => AuthController();
 }
 
-String _$authControllerHash() => r'f2230998f9fbe38dfcf00e44e51059dfe13053f7';
+String _$authControllerHash() => r'470eae4a0dc0fba935d328c9423723f936508e2d';
 
 /// The signed-in account (null = signed out). Loading while the saved account
 /// is read at start.

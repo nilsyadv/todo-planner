@@ -22,6 +22,10 @@ part 'app_database.g.dart';
     MoneyEntries,
     Bills,
     BillPayments,
+    DayLogs,
+    Goals,
+    GoalLogs,
+    FocusPlans,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -39,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bump on every schema change and add a step in [migration.onUpgrade].
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +66,36 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(moneyEntries);
         await m.createTable(bills);
         await m.createTable(billPayments);
+      }
+      // v5: day logs (water, wake-up time, bedtime).
+      if (from < 5) {
+        await m.createTable(dayLogs); // already has the v6 mood column
+      } else if (from < 6) {
+        await m.addColumn(dayLogs, dayLogs.mood);
+      }
+      if (from < 7) {
+        // Water goal is now 3 L (12 glasses); 8 was the old untouched default.
+        await customStatement(
+          'UPDATE day_logs SET water_goal = 12 WHERE water_goal = 8',
+        );
+      }
+      // v8: monthly goals; a task can be a step of one.
+      if (from < 8) {
+        await m.createTable(goals);
+        await m.createTable(goalLogs);
+        // Upgrades do not create indexes by themselves.
+        await m.createIndex(idxGoalsMonth);
+        await m.createIndex(idxGoalLogsGoal);
+        await m.addColumn(tasks, tasks.goalId);
+      }
+      // v9: planned focus blocks per day, and the length each one was set to.
+      if (from < 9) {
+        await m.createTable(focusPlans);
+        await m.createIndex(idxFocusPlansDay);
+        // Before v3 the table was just created above, with the column.
+        if (from >= 3) {
+          await m.addColumn(focusSessions, focusSessions.plannedSeconds);
+        }
       }
     },
     beforeOpen: (details) async {

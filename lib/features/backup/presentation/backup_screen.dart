@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/popup.dart';
 import '../../categories/presentation/providers/category_providers.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../export/data/tasks_pdf.dart';
@@ -167,20 +169,18 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final chosen = backups.length == 1
         ? backups.first
         : await _ask(
-            () => showDialog<DriveBackup>(
-              context: context,
-              builder: (ctx) => SimpleDialog(
-                title: Text(
-                  'Restore from ${ref.read(driveGatewayProvider).cloudName}',
-                ),
+            () => showPopup<DriveBackup>(
+              context,
+              builder: (popup) => Popup(
+                title:
+                    'Restore from ${ref.read(driveGatewayProvider).cloudName}',
                 children: [
                   for (final b in backups)
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.pop(ctx, b),
-                      child: Text(
-                        '${_dateFormat.format(b.modified.toLocal())}'
-                        '  (${_size(b.sizeBytes)})',
-                      ),
+                    PopupRow(
+                      icon: CupertinoIcons.cloud_download,
+                      title: _dateFormat.format(b.modified.toLocal()),
+                      subtitle: _size(b.sizeBytes),
+                      onTap: () => Navigator.pop(popup, b),
                     ),
                 ],
               ),
@@ -203,29 +203,18 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final s = snapshot.summary;
     if (!mounted) return;
     final ok = await _ask(
-      () => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: const Text('Replace all data?'),
-          content: Text(
+      () => askPopup(
+        context,
+        icon: CupertinoIcons.arrow_2_circlepath,
+        title: 'Replace all data?',
+        message:
             'Backup from ${_dateFormat.format(s.createdAt.toLocal())}: '
             '${s.tasks} ${s.tasks == 1 ? 'task' : 'tasks'}, '
             '${s.categories} ${s.categories == 1 ? 'category' : 'categories'}.'
             '\n\nEverything in the app now is replaced. Your current data is '
             'saved first as a safety copy, so you can undo this.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
+        confirm: 'Replace',
+        danger: true,
       ),
     );
     if (ok != true) return;
@@ -252,6 +241,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Read when the user acts; a provider nobody watches never loads.
+    ref.watch(categoriesProvider);
+    ref.watch(allTasksProvider);
     final theme = Theme.of(context);
     final gateway = ref.watch(driveGatewayProvider);
 

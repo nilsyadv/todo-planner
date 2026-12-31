@@ -1,7 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/account_store.dart';
-import '../../settings/presentation/settings_providers.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -12,7 +11,6 @@ import '../data/password_reset_mailer.dart';
 import '../data/auth_gateway.dart';
 import '../domain/account.dart';
 import '../../../core/tenancy/tenant_providers.dart';
-import '../../backup/presentation/backup_providers.dart';
 
 part 'auth_providers.g.dart';
 
@@ -157,6 +155,17 @@ class AuthController extends _$AuthController {
     state = AsyncData(account);
   }
 
+  /// Device-unlock (fingerprint / screen lock) login: restores the saved email
+  /// account from its on-device credential without a password. The caller has
+  /// already passed the device lock.
+  Future<void> logInSaved(String email) async {
+    final account = await ref
+        .read(emailAuthServiceProvider)
+        .accountForSaved(email);
+    await ref.read(accountStoreProvider).save(account);
+    state = AsyncData(account);
+  }
+
   /// "Forgot password?": makes a temporary password and emails it. The
   /// answer is the same whether or not the address has an account, so the
   /// screen never reveals which addresses are registered.
@@ -199,7 +208,6 @@ class AuthController extends _$AuthController {
         .read(emailAuthServiceProvider)
         .setPassword(current.email, newPassword);
     final next = current.copyWith(needsPasswordReset: false);
-    await _keepSavedLoginInStep(current.email, newPassword);
     await ref.read(accountStoreProvider).save(next);
     state = AsyncData(next);
   }
@@ -218,16 +226,6 @@ class AuthController extends _$AuthController {
           current: current,
           newPassword: newPassword,
         );
-    await _keepSavedLoginInStep(account.email, newPassword);
-  }
-
-  /// A login saved on this device must follow a password change.
-  Future<void> _keepSavedLoginInStep(String email, String password) async {
-    try {
-      await ref
-          .read(savedLoginStoreProvider)
-          .updatePasswordFor(EmailAuthService.normalizeEmail(email), password);
-    } catch (_) {}
   }
 
   /// Try the app without an account. Not remembered: the next start shows
@@ -268,16 +266,6 @@ class AuthController extends _$AuthController {
   Future<void> signOut({void Function(String step)? onStep}) async {
     final current = state.value;
     if (current != null && current.provider != AuthProvider.local) {
-      if ((ref.read(appSettingsControllerProvider).value?.autoBackup ?? true) &&
-          current.provider == AuthProvider.google) {
-        try {
-          await ref
-              .read(autoBackupServiceProvider)
-              .backupNow(force: true, timeout: const Duration(seconds: 20));
-        } catch (_) {
-          // A failed backup must never trap someone in the app.
-        }
-      }
       onStep?.call('Signing out…');
       await ref.read(authGatewayProvider).signOut(current.provider);
     }

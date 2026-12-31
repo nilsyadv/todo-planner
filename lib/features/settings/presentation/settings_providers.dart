@@ -11,9 +11,13 @@ import '../domain/app_settings.dart';
 part 'settings_providers.g.dart';
 
 @Riverpod(keepAlive: true)
-AppSettingsStore appSettingsStore(Ref ref) => PrefsAppSettingsStore(
-  prefix: ref.watch(currentTenantProvider)?.prefix ?? 'u.none.',
-);
+AppSettingsStore appSettingsStore(Ref ref) {
+  final tenant = ref.watch(currentTenantProvider);
+  return PrefsAppSettingsStore(
+    prefix: tenant?.prefix ?? 'u.none.',
+    signedOut: tenant == null,
+  );
+}
 
 @Riverpod(keepAlive: true)
 AppIconGateway appIconGateway(Ref ref) => ChannelAppIconGateway();
@@ -61,6 +65,15 @@ class AppSettingsController extends _$AppSettingsController {
 
   Future<void> setBreakMinutes(int minutes) =>
       _update((s) => s.copyWith(breakMinutes: minutes));
+
+  Future<void> setFocusGoalMinutes(int minutes) =>
+      _update((s) => s.copyWith(focusGoalMinutes: minutes));
+
+  Future<void> setFocusSound(String sound) =>
+      _update((s) => s.copyWith(focusSound: sound));
+
+  Future<void> setClockBlack(bool on) =>
+      _update((s) => s.copyWith(clockBlack: on));
 
   Future<void> setFocusBlocking(bool on) =>
       _update((s) => s.copyWith(focusBlocking: on));

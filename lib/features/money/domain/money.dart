@@ -3,10 +3,14 @@
 library;
 
 class MoneyCategory {
-  const MoneyCategory(this.id, this.label, this.color);
+  const MoneyCategory(this.id, this.label, this.color, {String? short})
+    : short = short ?? label;
 
   final String id;
   final String label;
+
+  /// For small places.
+  final String short;
   final int color;
 }
 
@@ -15,9 +19,9 @@ const moneyCategories = <MoneyCategory>[
   MoneyCategory('groceries', 'Groceries', 0xFF43A047),
   MoneyCategory('rent', 'Rent', 0xFF1E88E5),
   MoneyCategory('gas', 'Gas', 0xFFFB8C00),
-  MoneyCategory('bills', 'Bills & subscriptions', 0xFF7E57C2),
-  MoneyCategory('loans', 'Loans & credit cards', 0xFF00ACC1),
-  MoneyCategory('fun', 'Fun & entertainment', 0xFFEC407A),
+  MoneyCategory('bills', 'Bills & subscriptions', 0xFF7E57C2, short: 'Bills'),
+  MoneyCategory('loans', 'Loans & credit cards', 0xFF00ACC1, short: 'Loans'),
+  MoneyCategory('fun', 'Fun & entertainment', 0xFFEC407A, short: 'Fun'),
   MoneyCategory('clothes', 'Clothes', 0xFFEF5350),
   MoneyCategory('other', 'Other', 0xFF8D8D8D),
 ];
@@ -176,6 +180,22 @@ int? parseAmountCents(String input) {
   return cents > 0 ? cents : null;
 }
 
+/// Pure: what can be spent each day until the end of the month, after the
+/// bills still to pay. Negative when the bills need more than what is left.
+/// Null for other months and when no income was entered.
+int? spendPerDay({
+  required DateTime month,
+  required DateTime today,
+  required MonthSummary summary,
+  required int unpaidBillsCents,
+}) {
+  if (monthKey(month) != monthKey(today) || summary.incomeCents == 0) {
+    return null;
+  }
+  final days = DateTime(today.year, today.month + 1, 0).day - today.day + 1;
+  return ((summary.leftCents - unpaidBillsCents) / days).floor();
+}
+
 abstract class MoneyRepository {
   Stream<List<MoneyEntry>> watchEntries();
   Future<String> addEntry({
@@ -214,52 +234,33 @@ abstract class MoneyRepository {
   );
 }
 
-/// Extra context for one month: pace, projection, change against the month
-/// before, savings rate, biggest expense, top category and the next bill.
+/// Paid about once a month: they say nothing about a normal day.
+const _monthly = {'rent', 'bills', 'loans'};
+
+/// What one month says beyond its totals.
 class MoneyInsights {
   const MoneyInsights({
-    required this.daysCounted,
-    required this.dailyAverageCents,
+    required this.everydayByDay,
+    required this.everydayAverageCents,
     required this.projectedSpendCents,
-    required this.previousSpentCents,
-    required this.changePercent,
     required this.savingsPercent,
-    required this.biggest,
-    required this.topCategory,
-    required this.topCategoryPercent,
-    required this.nextBill,
-    required this.nextBillDue,
-    required this.overdueBills,
-    required this.unpaidBills,
+    required this.unpaidBillsCents,
   });
 
-  /// Days the pace is counted over (today's date in the current month, the
-  /// whole month in a past one, 0 in a future one).
-  final int daysCounted;
+  /// Everyday spending (no rent, bills or loans) of each day of the month.
+  final List<int> everydayByDay;
 
-  /// Null when nothing is counted yet.
-  final int? dailyAverageCents;
+  /// Over the days so far; null in a month that has not started.
+  final int? everydayAverageCents;
 
-  /// Month-end estimate at the current pace: current month only.
+  /// Month-end estimate, current month only: what was spent once a month, the
+  /// bills still to pay, and everyday spending going on as it did.
   final int? projectedSpendCents;
 
-  final int previousSpentCents;
-
-  /// Spending against last month, in percent; null when last month had none.
-  final double? changePercent;
-
-  /// Share of income kept (can be negative); null without income.
+  /// Share of income still there (can be negative); null without income.
   final double? savingsPercent;
 
-  final MoneyEntry? biggest;
-  final String? topCategory;
-  final double? topCategoryPercent;
-
-  /// The next bill still to pay, and when it is due (null: none left).
-  final Bill? nextBill;
-  final DateTime? nextBillDue;
-  final int overdueBills;
-  final int unpaidBills;
+  final int unpaidBillsCents;
 }
 
 /// Pure: [month] is any day of the month shown, [today] the real today.
@@ -271,77 +272,42 @@ MoneyInsights computeInsights({
   required Iterable<BillPayment> payments,
 }) {
   final key = monthKey(month);
-  final prevKey = monthKey(DateTime(month.year, month.month - 1));
   final summary = computeMonthSummary(
     month: key,
     entries: entries,
     bills: bills,
     payments: payments,
   );
-  final prev = computeMonthSummary(
-    month: prevKey,
-    entries: entries,
-    bills: bills,
-    payments: payments,
-  );
-  final inMonth = DateTime(month.year, month.month + 1, 0).day;
-  final cmp = (month.year * 12 + month.month) - (today.year * 12 + today.month);
-  final counted = cmp < 0 ? inMonth : (cmp == 0 ? today.day : 0);
-  final daily = counted == 0 ? null : (summary.spentCents / counted).round();
-  final projected = cmp == 0 && counted > 0
-      ? (summary.spentCents / counted * inMonth).round()
-      : null;
-
-  MoneyEntry? biggest;
+  final days = List.filled(DateTime(month.year, month.month + 1, 0).day, 0);
   for (final e in entries) {
     if (e.isIncome || !e.day.startsWith(key)) continue;
-    if (biggest == null || e.amountCents > biggest.amountCents) biggest = e;
+    if (_monthly.contains(moneyCategoryOf(e.category).id)) continue;
+    days[e.date.day - 1] += e.amountCents;
   }
+  final cmp = (month.year * 12 + month.month) - (today.year * 12 + today.month);
+  final counted = cmp < 0 ? days.length : (cmp == 0 ? today.day : 0);
+  final everyday = days.take(counted).fold<int>(0, (a, b) => a + b);
 
   final paid = {
     for (final p in payments)
       if (p.month == key) p.billId,
   };
-  final unpaid = [
-    for (final b in bills)
-      if (!paid.contains(b.id)) b,
-  ]..sort((a, b) => a.dueDay.compareTo(b.dueDay));
-  final dueOf = {
-    for (final b in unpaid) b.id: b.dueDate(month.year, month.month),
-  };
-  final todayOnly = DateTime(today.year, today.month, today.day);
-  final overdue = cmp > 0
-      ? 0
-      : unpaid.where((b) => dueOf[b.id]!.isBefore(todayOnly) || cmp < 0).length;
-  Bill? next;
-  for (final b in unpaid) {
-    final due = dueOf[b.id]!;
-    if (cmp < 0 || !due.isBefore(todayOnly)) {
-      next = b;
-      break;
-    }
-  }
+  final unpaid = bills
+      .where((b) => !paid.contains(b.id))
+      .fold<int>(0, (a, b) => a + b.amountCents);
 
-  final top = summary.byCategory.isEmpty ? null : summary.byCategory.first;
   return MoneyInsights(
-    daysCounted: counted,
-    dailyAverageCents: daily,
-    projectedSpendCents: projected,
-    previousSpentCents: prev.spentCents,
-    changePercent: prev.spentCents == 0
+    everydayByDay: days,
+    everydayAverageCents: counted == 0 ? null : (everyday / counted).round(),
+    projectedSpendCents: cmp != 0
         ? null
-        : (summary.spentCents - prev.spentCents) / prev.spentCents * 100,
+        : summary.spentCents -
+              everyday +
+              unpaid +
+              (everyday / counted * days.length).round(),
     savingsPercent: summary.incomeCents == 0
         ? null
         : summary.leftCents / summary.incomeCents * 100,
-    biggest: biggest,
-    topCategory: top?.key,
-    topCategoryPercent: top == null || summary.spentCents == 0
-        ? null
-        : top.value / summary.spentCents * 100,
-    nextBill: next,
-    nextBillDue: next == null ? null : dueOf[next.id],
-    overdueBills: overdue,
-    unpaidBills: unpaid.length,
+    unpaidBillsCents: unpaid,
   );
 }

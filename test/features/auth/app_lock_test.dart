@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/features/settings/domain/app_settings.dart';
 
 import '../../support/drawer_nav.dart';
@@ -23,7 +24,7 @@ void main() {
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('TODO Planner is locked'), findsNothing);
-    expect(find.text("What's up, Olivia!"), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await app.shutDown(tester);
   });
 

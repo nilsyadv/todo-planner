@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show ListView;
 import 'package:planner/features/about/domain/app_features.dart';
+import 'package:planner/features/about/domain/quick_guide.dart';
+import 'package:planner/features/onboarding/domain/tour_pages.dart';
+import 'package:planner/features/settings/domain/app_settings.dart';
 
 import '../../support/drawer_nav.dart';
 import '../../support/test_app.dart';
@@ -32,13 +35,17 @@ void main() {
       'Tasks',
       'Repeating tasks',
       'Smart quick add',
-      'Swipe and long-press',
+      'Long-press',
       'Calendar',
       'AI planner',
       'Alarm-style reminders',
       'Daily summary',
       'Pomodoro',
+      'Focus history',
       'Focus clock',
+      'Monthly goals',
+      'Money',
+      'Water, sleep and mood',
       'Focus blocking',
       'Habits',
       'Progress',
@@ -46,11 +53,11 @@ void main() {
       'Notes',
       'Attachments',
       'Widgets',
-      '5 calm themes',
+      'Daylight, Glass + 5 calm themes',
       'App lock',
       'Backup and restore',
       'Export',
-      'One-tap sign in',
+      'Sign in with Google',
     ]) {
       expect(titles, contains(must));
     }
@@ -65,18 +72,52 @@ void main() {
 
     expect(find.text('TODO Planner'), findsOneWidget);
     expect(find.text('Take the tour'), findsOneWidget);
-    expect(find.textContaining('FEATURES'), findsOneWidget);
-    expect(find.text('Plan your day'), findsOneWidget);
-    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('QUICK GUIDE'), findsOneWidget);
+    expect(find.text('Add a task'), findsOneWidget);
 
     // The rest of the list is below: scroll to the last group.
     await tester.dragUntilVisible(
-      find.text('Forgot password'),
+      find.text('Quick unlock'),
       find.byType(ListView).last,
       const Offset(0, -400),
     );
-    expect(find.text('Forgot password'), findsOneWidget);
+    expect(find.text('Quick unlock'), findsOneWidget);
     await app.shutDown(tester);
+  });
+
+  test('the tour names the real number of themes', () {
+    final points = [for (final p in tourPages) ...p.points];
+    expect(
+      points.where((x) => x.startsWith('${appThemeOptions.length} themes')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('every step of the quick guide opens its page', (tester) async {
+    for (final g in quickGuide) {
+      final app = TestApp();
+      await app.pump(tester);
+      await openFromDrawer(tester, 'About');
+      await tester.dragUntilVisible(
+        find.text(g.title),
+        find.byType(ListView).last,
+        const Offset(0, -150),
+      );
+      await tester.ensureVisible(find.text(g.title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(g.title));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull, reason: g.path);
+      expect(
+        find.text('QUICK GUIDE').hitTestable(),
+        findsNothing,
+        reason: g.path,
+      );
+      expect(find.textContaining('Page not found'), findsNothing);
+      await app.shutDown(tester);
+    }
   });
 
   testWidgets('Take the tour opens the tour', (tester) async {

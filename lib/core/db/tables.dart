@@ -18,6 +18,37 @@ class Categories extends Table with BaseColumns {
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
+/// A target for one month (schema v8), reached by finishing steps (tasks with
+/// this goal), by days of a habit, or by adding up logged amounts.
+@DataClassName('GoalRow')
+@TableIndex(name: 'idx_goals_month', columns: {#month})
+class Goals extends Table with BaseColumns {
+  TextColumn get title => text().withLength(min: 1, max: 100)();
+
+  /// yyyy-MM
+  TextColumn get month => text().withLength(min: 7, max: 7)();
+
+  /// 'steps', 'habit' or 'number'.
+  TextColumn get kind => text()();
+
+  /// Days or amount to reach. For steps: 0, or the number of steps the goal
+  /// had when its open ones were moved to the next month.
+  RealColumn get target => real().withDefault(const Constant(0))();
+  TextColumn get unit => text().withDefault(const Constant(''))();
+  TextColumn get habitId => text().nullable().references(Habits, #id)();
+}
+
+/// An amount logged towards a 'number' goal (schema v8).
+@DataClassName('GoalLogRow')
+@TableIndex(name: 'idx_goal_logs_goal', columns: {#goalId})
+class GoalLogs extends Table with BaseColumns {
+  TextColumn get goalId => text().references(Goals, #id)();
+
+  /// Local day as yyyy-MM-dd.
+  TextColumn get day => text().withLength(min: 10, max: 10)();
+  RealColumn get amount => real()();
+}
+
 @DataClassName('TaskRow')
 class Tasks extends Table with BaseColumns {
   TextColumn get title => text().withLength(min: 1, max: 200)();
@@ -37,6 +68,9 @@ class Tasks extends Table with BaseColumns {
   /// Stage 2: RFC 5545 RRULE string + IANA timezone id. Unused in Stage 1.
   TextColumn get rrule => text().nullable()();
   TextColumn get timezone => text().nullable()();
+
+  /// The monthly goal this task is a step of (schema v8).
+  TextColumn get goalId => text().nullable().references(Goals, #id)();
 }
 
 @DataClassName('SubtaskRow')
@@ -117,6 +151,21 @@ class FocusSessions extends Table with BaseColumns {
   TextColumn get taskId => text().nullable().references(Tasks, #id)();
   DateTimeColumn get startedAt => dateTime()();
   IntColumn get seconds => integer()();
+
+  /// Length the block was set to (schema v9); null in older rows. Shorter
+  /// [seconds] = stopped early.
+  IntColumn get plannedSeconds => integer().nullable()();
+}
+
+/// How many focus blocks are planned for a task on one day (schema v9).
+@DataClassName('FocusPlanRow')
+@TableIndex(name: 'idx_focus_plans_day', columns: {#day})
+class FocusPlans extends Table with BaseColumns {
+  TextColumn get taskId => text().references(Tasks, #id)();
+
+  /// Local day as yyyy-MM-dd.
+  TextColumn get day => text().withLength(min: 10, max: 10)();
+  IntColumn get sessions => integer()();
 }
 
 /// A photo or file kept with a task. The file itself lives in the app's
@@ -168,4 +217,20 @@ class BillPayments extends Table with BaseColumns {
   /// yyyy-MM
   TextColumn get month => text().withLength(min: 7, max: 7)();
   IntColumn get amountCents => integer()();
+}
+
+/// One row per local day (schema v5): glasses of water, wake-up time and
+/// bedtime, logged from the Home page. Times are minutes after midnight.
+@DataClassName('DayLogRow')
+@TableIndex(name: 'idx_day_logs_day', columns: {#day})
+class DayLogs extends Table with BaseColumns {
+  /// Local day as yyyy-MM-dd.
+  TextColumn get day => text().withLength(min: 10, max: 10)();
+  IntColumn get waterGlasses => integer().withDefault(const Constant(0))();
+  IntColumn get waterGoal => integer().withDefault(const Constant(12))();
+  IntColumn get wakeMinutes => integer().nullable()();
+  IntColumn get bedMinutes => integer().nullable()();
+
+  /// 1 (awful) .. 5 (great); null = not logged. Added in schema v6.
+  IntColumn get mood => integer().nullable()();
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:planner/features/auth/data/account_store.dart';
 import 'package:planner/features/auth/data/auth_gateway.dart';
 import 'package:planner/features/auth/data/email_auth.dart';
@@ -49,8 +51,14 @@ class FakeAuthGateway implements AuthGateway {
     return next!;
   }
 
+  /// Holds the sign-out open until completed, to look at the wait.
+  Completer<void>? signOutGate;
+
   @override
-  Future<void> signOut(AuthProvider p) async => signedOut.add(p);
+  Future<void> signOut(AuthProvider p) async {
+    await signOutGate?.future;
+    signedOut.add(p);
+  }
 }
 
 class MemoryEmailCredentialStore implements EmailCredentialStore {
@@ -107,12 +115,4 @@ class MemorySavedLoginStore implements SavedLoginStore {
 
   @override
   Future<void> clear() async => login = null;
-
-  @override
-  Future<void> updatePasswordFor(String email, String password) async {
-    final l = login;
-    if (l != null && l.email == email) {
-      login = SavedLogin(email: email, password: password);
-    }
-  }
 }

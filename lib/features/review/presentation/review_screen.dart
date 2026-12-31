@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../dashboard/presentation/wellness_cards.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/widgets/undo_popup.dart';
 import '../../../core/theme/wallpaper.dart';
@@ -250,6 +251,10 @@ class _Body extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        const WaterWeekCard(),
+        const SizedBox(height: 12),
+        const RhythmWeekCard(),
       ],
     );
   }

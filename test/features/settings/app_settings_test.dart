@@ -40,12 +40,15 @@ void main() {
   });
 
   group('themes', () {
-    test('five calm themes, unique ids, the default exists', () {
-      final ids = appThemeOptions.map((t) => t.id).toList();
-      expect(ids.toSet(), hasLength(ids.length));
-      expect(ids, hasLength(5));
-      expect(ids, contains(defaultThemeId));
-    });
+    test(
+      'Daylight, Glass and five calm themes, unique ids, the default exists',
+      () {
+        final ids = appThemeOptions.map((t) => t.id).toList();
+        expect(ids.toSet(), hasLength(ids.length));
+        expect(ids, hasLength(7));
+        expect(ids, contains(defaultThemeId));
+      },
+    );
 
     test('an unknown or retired theme id falls back to the default', () {
       expect(themeById('jarvis').id, defaultThemeId);
@@ -96,6 +99,37 @@ void main() {
       final s = await PrefsAppSettingsStore().load();
       expect(s.themeId, defaultThemeId);
       expect(s.themeMode, AppThemeMode.system);
+    });
+
+    test('signed out: the look used last on this device, no photo', () async {
+      Future<AppSettings> out() =>
+          PrefsAppSettingsStore(prefix: 'u.none.', signedOut: true).load();
+      expect((await out()).themeId, defaultThemeId);
+
+      final sam = PrefsAppSettingsStore(prefix: 'u.sam.');
+      final kim = PrefsAppSettingsStore(prefix: 'u.kim.');
+      await sam.save(
+        const AppSettings(
+          themeId: 'sage',
+          themeMode: AppThemeMode.dark,
+          fontId: 'poppins',
+          wallpaperPath: '/private/photo.jpg',
+          appLock: true,
+        ),
+      );
+      final look = await out();
+      expect(look.themeId, 'sage');
+      expect(look.themeMode, AppThemeMode.dark);
+      expect(look.fontId, 'poppins');
+      expect(look.wallpaperPath, isNull);
+      expect(look.appLock, isFalse);
+
+      await kim.save(const AppSettings(themeId: 'night'));
+      expect((await out()).themeId, 'night');
+      expect((await out()).fontId, isNull);
+      // Signing in again is enough, without changing anything.
+      await sam.load();
+      expect((await out()).themeId, 'sage');
     });
   });
 }

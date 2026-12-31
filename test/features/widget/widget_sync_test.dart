@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planner/features/home/presentation/home_screen.dart';
 import 'package:planner/features/auth/presentation/auth_providers.dart';
 
 import '../../support/fake_auth.dart';
@@ -130,7 +131,7 @@ void main() {
     gateway.tap('planner://widget/open');
     await tester.pumpAndSettle();
     expect(find.text('What needs to be done?'), findsNothing);
-    expect(find.text('No tasks yet'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await shutDown(tester);
   });
 }

@@ -3,10 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/layout/responsive.dart';
 import '../../../core/providers/clock_provider.dart';
-import '../../../core/theme/wallpaper.dart';
-import '../../../core/widgets/fade_slide_in.dart';
-import '../../../core/widgets/pressable.dart';
-import '../../categories/domain/category.dart';
+import '../../../core/theme/harmonize.dart';
+import '../../../core/widgets/soft_ui.dart';
 import '../../categories/presentation/providers/category_providers.dart';
 import '../../tasks/domain/task.dart';
 import '../../tasks/presentation/widgets/draft_review.dart';
@@ -16,7 +14,10 @@ import '../domain/task_template.dart';
 /// from today, so a template works any day. (A tab of the Categories &
 /// templates page.)
 class TemplatesView extends ConsumerStatefulWidget {
-  const TemplatesView({super.key, this.onOpenChanged});
+  const TemplatesView({super.key, required this.header, this.onOpenChanged});
+
+  /// First thing in the list; hidden while a template is open.
+  final Widget header;
 
   /// Told when a template opens or closes, so the page can handle Back.
   final ValueChanged<bool>? onOpenChanged;
@@ -36,8 +37,9 @@ class TemplatesViewState extends ConsumerState<TemplatesView> {
     widget.onOpenChanged?.call(false);
   }
 
-  void _open(TaskTemplate template) {
-    final categories = ref.read(categoriesProvider).value ?? const <Category>[];
+  Future<void> _open(TaskTemplate template) async {
+    final categories = await ref.read(categoriesProvider.future);
+    if (!mounted) return;
     setState(() {
       _selected = template;
       _drafts = templateToDrafts(
@@ -51,44 +53,51 @@ class TemplatesViewState extends ConsumerState<TemplatesView> {
 
   @override
   Widget build(BuildContext context) {
+    // Read when the user acts; a provider nobody watches never loads.
+    ref.watch(categoriesProvider);
     final selected = _selected;
     if (selected == null) return _list(context);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back to templates',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: close,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: Responsive.formWidth),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back to templates',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: close,
+                  ),
+                  Icon(selected.icon, color: Color(selected.color)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      selected.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
               ),
-              Icon(selected.icon, color: Color(selected.color)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  selected.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+            ),
+            Expanded(
+              child: DraftReview(
+                key: ValueKey(selected.id),
+                drafts: _drafts,
+                summary: selected.description,
+                hint:
+                    'Untick what you do not want, tap the pencil to edit. '
+                    'Dates count from today.',
+                onBack: close,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        Expanded(
-          child: DraftReview(
-            key: ValueKey(selected.id),
-            drafts: _drafts,
-            summary: selected.description,
-            hint:
-                'Untick what you do not want, tap the pencil to edit. '
-                'Dates count from today.',
-            onBack: close,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -110,26 +119,38 @@ class TemplatesViewState extends ConsumerState<TemplatesView> {
     ];
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = Responsive.columns(box.maxWidth, minTile: 340, max: 3);
+        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final columns = Responsive.columns(
+          box.maxWidth / scale,
+          minTile: 340,
+          max: 3,
+        );
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
           children: [
+            widget.header,
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+              padding: const EdgeInsets.only(left: 4, bottom: 12),
               child: Text(
-                'Start from a ready-made set of tasks. You choose what to add '
-                'and can edit everything before it is created.',
+                'Ready-made sets of tasks. You choose what to add and can '
+                'edit everything first.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'Search templates',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Search templates',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -146,18 +167,15 @@ class TemplatesViewState extends ConsumerState<TemplatesView> {
             else
               TileRows(
                 columns: columns,
-                gap: 12,
+                gap: 14,
                 children: [
-                  for (var i = 0; i < shown.length; i++)
+                  for (final x in shown)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: FadeSlideIn(
-                        index: i,
-                        key: ValueKey(shown[i].id),
-                        child: _TemplateCard(
-                          template: shown[i],
-                          onOpen: () => _open(shown[i]),
-                        ),
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _TemplateCard(
+                        key: ValueKey(x.id),
+                        template: x,
+                        onOpen: () => _open(x),
                       ),
                     ),
                 ],
@@ -169,142 +187,94 @@ class TemplatesViewState extends ConsumerState<TemplatesView> {
   }
 }
 
-/// A template as a card: a colour banner with its icon and name, what it is
-/// for, a taste of the tasks inside and how many there are.
+/// A template as a card: icon and name, what it is for, the first tasks in it
+/// and how many there are.
 class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({required this.template, required this.onOpen});
+  const _TemplateCard({
+    super.key,
+    required this.template,
+    required this.onOpen,
+  });
 
   final TaskTemplate template;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = Color(template.color);
-    final flat =
-        theme.extension<WallpaperTheme>()?.motif == WallpaperMotif.plain;
-    final hsl = HSLColor.fromColor(color);
-    final deeper = hsl
-        .withLightness((hsl.lightness - 0.14).clamp(0.0, 1.0))
-        .toColor();
-    final n = template.tasks.length;
-    final preview = template.tasks.take(2).map((t) => t.title).toList();
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    final color = harmonize(Color(template.color), t.colorScheme);
 
-    return Pressable(
-      scale: 0.98,
+    return InnerCard(
+      radius: 24,
+      padding: EdgeInsets.zero,
       child: Material(
-        color: cardSurface(context),
-        shape: cardShape(context, radius: 24),
-        elevation: flat ? 0 : 6,
-        shadowColor: color.withValues(alpha: 0.35),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
+          borderRadius: BorderRadius.circular(24),
           onTap: onOpen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Banner.
-              Container(
-                height: 92,
-                padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
-                decoration: BoxDecoration(
-                  gradient: flat
-                      ? null
-                      : LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [color, deeper],
-                        ),
-                  color: flat ? color.withValues(alpha: 0.14) : null,
-                ),
-                child: Stack(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Positioned(
-                      right: -6,
-                      bottom: -10,
-                      child: Icon(
-                        template.icon,
-                        size: 78,
-                        color: (flat ? color : Colors.white).withValues(
-                          alpha: flat ? 0.35 : 0.28,
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.bottomLeft,
-                      child: Text(
-                        template.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: flat ? scheme.onSurface : Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    IconBadge(template.icon, color: color),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            template.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '${template.tasks.length} tasks',
+                            style: t.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      template.description,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 10),
-                    for (final title in preview)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(
-                          children: [
-                            Icon(Icons.circle, size: 7, color: color),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
+                const SizedBox(height: 12),
+                Text(
+                  template.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final x in template.tasks.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
                       children: [
-                        Text(
-                          '$n tasks',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w700,
+                        Icon(Icons.circle_outlined, size: 16, color: color),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            x.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
                           ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('Preview', style: theme.textTheme.labelLarge),
-                            const Icon(Icons.chevron_right, size: 20),
-                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
